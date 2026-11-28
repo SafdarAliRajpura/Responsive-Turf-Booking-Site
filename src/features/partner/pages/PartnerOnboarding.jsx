@@ -134,16 +134,38 @@ export default function PartnerOnboarding() {
                 });
 
                 const result = await response.json();
-                if (result.success) {
-                    const user = JSON.parse(localStorage.getItem('user'));
-                    user.isOnboarded = true;
-                    user.businessName = data.businessName;
-                    user.user_profile = brandLogo; // Sync Brand Logo to Profile
-                    localStorage.setItem('user', JSON.stringify(user));
+                if (response.ok && result.success) {
+                    const existingUser = JSON.parse(localStorage.getItem('user') || '{}');
+                    const updatedUser = {
+                        ...existingUser,
+                        ...(result.data || {}),
+                        isOnboarded: true,
+                        businessName: data.businessName,
+                    };
+                    if (brandLogo && brandLogo.length < 300000) {
+                        updatedUser.user_profile = brandLogo;
+                    }
+                    try {
+                        localStorage.setItem('user', JSON.stringify(updatedUser));
+                        localStorage.setItem('turf_user', JSON.stringify(updatedUser));
+                    } catch (storageErr) {
+                        // Fallback if brandLogo exceeds localStorage quota
+                        const compactUser = { ...updatedUser };
+                        delete compactUser.user_profile;
+                        localStorage.setItem('user', JSON.stringify(compactUser));
+                        localStorage.setItem('turf_user', JSON.stringify(compactUser));
+                    }
+                    if (result.data?.token) {
+                        localStorage.setItem('token', result.data.token);
+                    }
                     navigate('/partner/dashboard');
+                } else {
+                    setToast({ message: result.message || 'Onboarding failed. Please check your details.', type: 'error' });
+                    setIsLoading(false);
                 }
             } catch (err) {
-                setToast({ message: 'Network Breach Detected. System retry initiated.', type: 'error' });
+                console.error('Partner onboarding error:', err);
+                setToast({ message: 'Unable to complete onboarding. Please check connection and try again.', type: 'error' });
                 setIsLoading(false);
             }
         }, 1200);
