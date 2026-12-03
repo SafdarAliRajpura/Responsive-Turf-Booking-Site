@@ -1,45 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-    Trophy, Medal, Star, Shield, MapPin, 
-    Calendar, Clock, Edit2, X, Save, 
+import {
+    Trophy, Medal, Star, Shield, Edit2, X,
     User, Camera, Lock, TrendingUp, Zap, Target,
     MessageSquare, Award, ChevronDown, Upload, Smartphone
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import Header from '../components/common/Header';
 import Footer from '../components/common/Footer';
 import Toast from '../components/ui/Toast';
 import userAvatarImg from '../assets/images/common/user-avatar.jpg';
 import carbonFibrePattern from '../assets/images/common/carbon-fibre.png';
 import apiClient from '../utils/apiClient';
+import CountUp from '../components/fx/CountUp';
+import PlayerCard from '../features/profile/PlayerCard';
+import { TIERS, TIER_STYLE, tierFor, nextTier, tierProgress } from '../features/profile/tiers';
 
-const CountUp = ({ end, duration = 1 }) => {
-    const [count, setCount] = useState(0);
-    useEffect(() => {
-        let start = 0;
-        const endVal = parseInt(end);
-        if (isNaN(endVal) || endVal <= 0) {
-            setCount(endVal || 0);
-            return;
-        }
-        
-        const totalMilisecDur = duration * 1000;
-        const incrementTime = Math.max(totalMilisecDur / endVal, 10);
-        
-        const timer = setInterval(() => {
-            start += 1;
-            setCount(start);
-            if (start >= endVal) {
-                setCount(endVal);
-                clearInterval(timer);
-            }
-        }, incrementTime);
-        
-        return () => clearInterval(timer);
-    }, [end, duration]);
-    
-    return <span>{count}</span>;
-};
+const BADGE_ICONS = { Trophy, Medal, Star, Shield, Award, Zap, Target, TrendingUp };
 
 export default function Profile() {
     const [user, setUser] = useState(null);
@@ -110,40 +87,8 @@ export default function Profile() {
         }
     };
 
-    const getXpProgress = () => {
-        if (!user) return 0;
-        const xp = user.xp || 0;
-        // Legend Tier
-        if (xp >= 5000) return 100;
-        // Elite Tier (2500 - 4999)
-        if (xp >= 2500) return Math.min(((xp - 2500) / 2500) * 100, 100);
-        // Pro Tier (1000 - 2499)
-        if (xp >= 1000) return Math.min(((xp - 1000) / 1500) * 100, 100);
-        // Semi-Pro Tier (500 - 999)
-        if (xp >= 500) return Math.min(((xp - 500) / 500) * 100, 100);
-        // Amateur Tier (100 - 499)
-        if (xp >= 100) return Math.min(((xp - 100) / 400) * 100, 100);
-        // Rookie Tier (0 - 99)
-        return Math.min((xp / 100) * 100, 100);
-    };
-
-    const getNextTier = () => {
-        if (!user) return 'Amateur';
-        const level = user.skillLevel;
-        const tiers = ['Rookie', 'Amateur', 'Semi-Pro', 'Pro', 'Elite', 'Legend'];
-        const index = tiers.indexOf(level);
-        return index < tiers.length - 1 ? tiers[index + 1] : 'MAX';
-    };
-
-    const getTierColor = (level) => {
-        switch (level) {
-            case 'Legend': return 'from-neon-pink to-purple-600 shadow-neon-pink/40';
-            case 'Elite': return 'from-purple-500 to-indigo-600 shadow-purple-500/40';
-            case 'Pro': return 'from-neon-blue to-blue-700 shadow-neon-blue/40';
-            case 'Semi-Pro': return 'from-neon-green to-emerald-700 shadow-neon-green/40';
-            default: return 'from-slate-700 to-slate-900 shadow-white/5';
-        }
-    };
+    const getXpProgress = () => tierProgress(user?.xp || 0);
+    const getNextTier = () => nextTier(user?.xp || 0)?.name || 'MAX';
 
     if (loading) return (
         <div className="min-h-screen bg-slate-950 flex items-center justify-center">
@@ -151,10 +96,18 @@ export default function Profile() {
         </div>
     );
 
-    const userProfilePic = user?.user_profile || userAvatarImg;
+    // Session expired or the request failed: the route guard will send them to log in, so don't crash meanwhile
+    if (!user) return (
+        <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-4 text-center px-6">
+            <p className="text-white font-black uppercase tracking-widest">Couldn't load your player card</p>
+            <Link to="/login" className="px-6 py-3 bg-white text-black font-black uppercase tracking-widest text-[10px] rounded-2xl hover:bg-neon-green transition-all">Sign in again</Link>
+        </div>
+    );
+
+    const userProfilePic = user.user_profile || userAvatarImg;
 
     return (
-        <div className="min-h-screen bg-slate-950 text-white font-sans overflow-x-hidden selection:bg-neon-green selection:text-black">
+        <div className="min-h-screen bg-slate-950 text-white font-sans overflow-x-clip selection:bg-neon-green selection:text-black">
             <div className="fixed inset-0 pointer-events-none">
                 <div className="absolute top-[-10%] right-[10%] w-[500px] h-[500px] bg-neon-purple/5 rounded-full blur-[120px]" />
                 <div className="absolute bottom-[20%] left-[-10%] w-[400px] h-[400px] bg-neon-blue/5 rounded-full blur-[100px]" />
@@ -165,95 +118,53 @@ export default function Profile() {
 
             <main className="relative z-10 max-w-7xl mx-auto px-6 py-12">
                 <div className="grid lg:grid-cols-12 gap-12">
-                    
+
                     {/* Left Column: The Player Card */}
-                    <div className="lg:col-span-4 space-y-8">
-                        <motion.div 
-                            initial={{ opacity: 0, scale: 0.9 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            className="relative group h-full"
+                    <div className="lg:col-span-4">
+                        <motion.div
+                            initial={{ opacity: 0, y: 30 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.7, ease: 'easeOut' }}
+                            className="lg:sticky lg:top-28 space-y-8"
                         >
-                            <div className={`absolute -inset-0.5 bg-gradient-to-br ${getTierColor(user.skillLevel)} opacity-20 blur group-hover:opacity-40 transition duration-1000 group-hover:duration-200 rounded-[40px] shadow-2xl`} />
-                            
-                            <div className="relative bg-slate-900 border border-white/10 rounded-[40px] p-8 overflow-hidden h-full">
-                                <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-bl-[100px] pointer-events-none" />
-                                
-                                <div className="flex flex-col items-center text-center">
-                                    <div className="relative mb-8">
-                                        <div className={`w-32 h-32 md:w-40 md:h-40 rounded-full bg-gradient-to-br ${getTierColor(user.skillLevel)} p-1.5 shadow-2xl`}>
-                                            <div className="w-full h-full bg-slate-950 rounded-full overflow-hidden border-4 border-slate-900">
-                                                <img src={userProfilePic} alt="Profile" className="w-full h-full object-cover" />
-                                            </div>
-                                        </div>
-                                        <div className={`absolute -bottom-2 left-1/2 -translate-x-1/2 px-4 py-1.5 bg-gradient-to-r ${getTierColor(user.skillLevel)} rounded-full text-[10px] font-black uppercase tracking-widest text-white shadow-lg whitespace-nowrap`}>
-                                            {user.skillLevel} • {user.primaryRole || 'Athlete'}
-                                        </div>
-                                    </div>
+                            <PlayerCard user={user} photo={userProfilePic} />
 
-                                    <h1 className="text-3xl font-black italic uppercase mb-2 tracking-tighter">
-                                        {user.first_name} <span className="text-neon-blue">{user.last_name}</span>
-                                    </h1>
-                                    <p className="text-slate-500 text-[10px] font-bold mb-6 flex items-center justify-center gap-2 uppercase tracking-widest">
-                                        <MapPin className="w-3 h-3 text-neon-blue" /> Player ID: {(user._id || '000000').slice(-6).toUpperCase()}
-                                    </p>
-
-                                    {user.bio && (
-                                        <div className="mb-8 px-4 py-3 bg-white/5 border border-white/5 rounded-2xl relative">
-                                            <div className="absolute -top-2 left-4 px-2 bg-slate-900 text-[8px] font-black uppercase text-neon-blue tracking-widest">Athlete Bio</div>
-                                            <p className="text-sm text-slate-400 font-medium italic leading-relaxed line-clamp-3">"{user.bio}"</p>
-                                        </div>
-                                    )}
-
-                                    {/* Stat Grid */}
-                                    <div className="grid grid-cols-2 gap-4 w-full mb-8">
-                                        <div className="bg-white/5 border border-white/5 rounded-2xl p-4">
-                                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">XP Earned</p>
-                                            <p className="text-xl font-black text-white tabular-nums">{user.xp?.toLocaleString() || 0}</p>
-                                        </div>
-                                        <div className="bg-white/5 border border-white/5 rounded-2xl p-4">
-                                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Rank</p>
-                                            <p className="text-xl font-black text-neon-green">#{user.rank || 1}</p>
-                                        </div>
-                                    </div>
-
-                                    {/* XP Progress */}
-                                    <div className="w-full space-y-3 mb-8">
-                                        <div className="flex justify-between text-[10px] font-black uppercase tracking-widest">
-                                            <span className="text-slate-400">Progression</span>
-                                            <span className="text-neon-blue">Next: {getNextTier()}</span>
-                                        </div>
-                                        <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden border border-white/5 relative">
-                                            <motion.div 
-                                                initial={{ width: 0 }}
-                                                animate={{ width: `${getXpProgress()}%` }}
-                                                transition={{ duration: 1, ease: "easeOut" }}
-                                                className="h-full bg-gradient-to-r from-neon-green to-emerald-600 shadow-[0_0_15px_rgba(57,255,20,0.4)]"
-                                            />
-                                        </div>
-                                        <p className="text-[9px] text-center text-slate-600 font-bold uppercase tracking-tighter">
-                                            {getXpProgress().toFixed(0)}% to next skill tier
-                                        </p>
-                                    </div>
-
-                                    <div className="flex gap-4 w-full">
-                                        <button 
-                                            onClick={() => setIsEditing(true)}
-                                            className="flex-1 py-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all text-slate-400 hover:text-white flex items-center justify-center gap-2"
-                                        >
-                                            <Edit2 className="w-3 h-3" /> Edit Profile
-                                        </button>
-                                        <button className="p-4 bg-neon-blue/10 hover:bg-neon-blue/20 text-neon-blue rounded-2xl border border-neon-blue/20 transition-all">
-                                            <Zap className="w-4 h-4 fill-current" />
-                                        </button>
-                                    </div>
+                            {user.bio && (
+                                <div className="px-5 py-4 bg-white/5 border border-white/5 rounded-2xl relative max-w-[320px] mx-auto">
+                                    <div className="absolute -top-2 left-4 px-2 bg-slate-950 text-[8px] font-black uppercase text-neon-blue tracking-widest">Athlete Bio</div>
+                                    <p className="text-sm text-slate-400 font-medium italic leading-relaxed line-clamp-3">"{user.bio}"</p>
                                 </div>
+                            )}
+
+                            <div className="max-w-[320px] mx-auto w-full space-y-3">
+                                <div className="flex justify-between text-[10px] font-black uppercase tracking-widest">
+                                    <span className="text-slate-400">Progression</span>
+                                    <span className="text-neon-blue">Next: {getNextTier()}</span>
+                                </div>
+                                <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden border border-white/5 relative">
+                                    <motion.div
+                                        initial={{ width: 0 }}
+                                        animate={{ width: `${getXpProgress()}%` }}
+                                        transition={{ duration: 1, ease: "easeOut" }}
+                                        className="h-full bg-gradient-to-r from-neon-green to-emerald-600 shadow-[0_0_15px_rgba(57,255,20,0.4)]"
+                                    />
+                                </div>
+                                <p className="text-[9px] text-center text-slate-600 font-bold uppercase tracking-tighter">
+                                    {getXpProgress().toFixed(0)}% to next skill tier
+                                </p>
+                                <button
+                                    onClick={() => setIsEditing(true)}
+                                    className="w-full mt-2 py-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all text-slate-400 hover:text-white flex items-center justify-center gap-2"
+                                >
+                                    <Edit2 className="w-3 h-3" /> Edit Profile
+                                </button>
                             </div>
                         </motion.div>
                     </div>
 
                     {/* Right Column: Experience Hub */}
                     <div className="lg:col-span-8 space-y-12">
-                        
+
                         {/* Summary Cards */}
                         <div className="grid sm:grid-cols-3 gap-6">
                             {[
@@ -261,7 +172,7 @@ export default function Profile() {
                                 { label: 'Social Insights', val: user.stats?.discussionsCreated || 0, icon: MessageSquare, color: 'text-neon-blue' },
                                 { label: 'Badge Score', val: user.badges?.length || 0, icon: Trophy, color: 'text-neon-yellow' },
                             ].map((s, i) => (
-                                <motion.div 
+                                <motion.div
                                     key={i}
                                     initial={{ opacity: 0, y: 20 }}
                                     animate={{ opacity: 1, y: 0 }}
@@ -273,7 +184,7 @@ export default function Profile() {
                                     </div>
                                     <div>
                                         <h4 className="text-2xl font-black text-white">
-                                            <CountUp end={s.val} />
+                                            <CountUp value={s.val} duration={1} />
                                         </h4>
                                         <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{s.label}</p>
                                     </div>
@@ -281,9 +192,103 @@ export default function Profile() {
                             ))}
                         </div>
 
-                        </div>
+                        {/* Career path: every tier, lit up to where the player is now */}
+                        <motion.section
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            className="bg-slate-900/60 border border-white/10 rounded-[2rem] p-8"
+                        >
+                            <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+                                <div>
+                                    <p className="text-[10px] font-black uppercase tracking-[0.3em] text-neon-green mb-1">Career path</p>
+                                    <h2 className="text-2xl font-black italic uppercase tracking-tight">From Rookie to <span className="text-neon-pink">Legend</span></h2>
+                                </div>
+                                <p className="text-xs font-bold text-slate-500">
+                                    <span className="text-white font-black tabular-nums">{(user.xp || 0).toLocaleString()}</span> XP earned
+                                </p>
+                            </div>
+                            <ol className="grid grid-cols-3 sm:grid-cols-6 gap-y-8 relative">
+                                {TIERS.map((t, i) => {
+                                    const current = tierFor(user.xp || 0).name === t.name;
+                                    const reached = (user.xp || 0) >= t.from;
+                                    const accent = TIER_STYLE[t.name].accent;
+                                    return (
+                                        <li key={t.name} className="relative flex flex-col items-center text-center">
+                                            {i > 0 && (
+                                                <span
+                                                    aria-hidden
+                                                    className={`absolute top-5 right-1/2 w-full h-0.5 -z-0 ${i % 3 === 0 ? 'hidden sm:block' : ''}`}
+                                                    style={{ background: reached ? accent : 'rgba(255,255,255,0.08)' }}
+                                                />
+                                            )}
+                                            <span
+                                                className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center border-2 text-xs font-black ${current ? 'scale-125' : ''} transition-transform`}
+                                                style={{
+                                                    borderColor: reached ? accent : 'rgba(255,255,255,0.1)',
+                                                    background: reached ? `${accent}22` : '#0f172a',
+                                                    color: reached ? accent : '#475569',
+                                                    boxShadow: current ? `0 0 0 6px ${accent}22, 0 0 24px ${accent}66` : 'none'
+                                                }}
+                                            >
+                                                {reached ? (current ? <Star className="w-4 h-4 fill-current" /> : <Shield className="w-4 h-4" />) : <Lock className="w-3.5 h-3.5" />}
+                                            </span>
+                                            <span className={`mt-3 text-[11px] font-black uppercase tracking-wider ${reached ? 'text-white' : 'text-slate-600'}`}>{t.name}</span>
+                                            <span className="text-[9px] font-bold text-slate-500 tabular-nums">{t.from.toLocaleString()} XP</span>
+                                            {current && <span className="mt-1 text-[8px] font-black uppercase tracking-widest" style={{ color: accent }}>You are here</span>}
+                                        </li>
+                                    );
+                                })}
+                            </ol>
+                        </motion.section>
+
+                        {/* Badge cabinet */}
+                        <motion.section
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            className="bg-slate-900/60 border border-white/10 rounded-[2rem] p-8"
+                        >
+                            <div className="flex items-end justify-between gap-4 mb-6">
+                                <div>
+                                    <p className="text-[10px] font-black uppercase tracking-[0.3em] text-neon-yellow mb-1">Trophy cabinet</p>
+                                    <h2 className="text-2xl font-black italic uppercase tracking-tight">Badges</h2>
+                                </div>
+                                <span className="text-xs font-bold text-slate-500"><span className="text-white font-black">{user.badges?.length || 0}</span> unlocked</span>
+                            </div>
+                            {user.badges?.length ? (
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                                    {user.badges.map((b, i) => {
+                                        const Icon = BADGE_ICONS[b.icon] || Award;
+                                        return (
+                                            <div key={b._id || i} className="group rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center hover:border-neon-yellow/40 transition-colors">
+                                                <div className="mx-auto w-12 h-12 rounded-2xl bg-neon-yellow/10 border border-neon-yellow/30 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                                                    <Icon className="w-6 h-6 text-neon-yellow" />
+                                                </div>
+                                                <p className="text-xs font-black text-white uppercase tracking-wide truncate">{b.name}</p>
+                                                {b.unlockedAt && <p className="text-[9px] font-bold text-slate-500 mt-1">{new Date(b.unlockedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                                    {[Medal, Trophy, Zap, Award].map((Icon, i) => (
+                                        <div key={i} className="rounded-2xl border border-dashed border-white/10 p-4 flex flex-col items-center text-center">
+                                            <div className="w-12 h-12 rounded-2xl bg-white/[0.03] border border-white/5 flex items-center justify-center mb-3">
+                                                <Icon className="w-6 h-6 text-slate-700" />
+                                            </div>
+                                            <p className="text-[10px] font-black text-slate-600 uppercase tracking-widest">Locked</p>
+                                        </div>
+                                    ))}
+                                    <p className="col-span-full text-xs font-bold text-slate-500 text-center">Book matches, join tournaments and post in Community to unlock your first badge.</p>
+                                </div>
+                            )}
+                        </motion.section>
+
                     </div>
-                </main>
+                </div>
+            </main>
             <AnimatePresence>
                 {isEditing && (
                     <motion.div 

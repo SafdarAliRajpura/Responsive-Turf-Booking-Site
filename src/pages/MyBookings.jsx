@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-    Calendar, MapPin, IndianRupee,
+    Calendar, IndianRupee,
     Zap, Download, X, 
     ShieldCheck, Target,
     CreditCard, Trophy, BookOpen, Activity, Flame
@@ -15,6 +15,7 @@ import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import apiClient from '../utils/apiClient';
 import Toast from '../components/ui/Toast';
+import MatchTicket, { kickoff } from '../features/bookings/MatchTicket';
 
 const dummyImage = 'https://images.unsplash.com/photo-1552667466-07770ae110d0?auto=format&fit=crop&q=80&w=800';
 
@@ -175,108 +176,73 @@ const ReceiptModal = ({ booking, onClose }) => {
     );
 };
 
-const BookingCard = ({ booking, onViewReceipt }) => {
+const BookingTicket = ({ booking, venue, past, index, onViewReceipt }) => {
     const navigate = useNavigate();
     const meta = getStatusMeta(booking.status);
     const playable = isPlayable(booking.status);
+    const id = booking._id || booking.id;
+    const pending = String(booking.status).toLowerCase() === 'pending';
 
     return (
-        <motion.div
-            layout
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="group relative bg-slate-900/50 backdrop-blur-xl border border-white/5 rounded-[2rem] overflow-hidden hover:border-neon-green/30 transition-all shadow-xl"
-        >
-            <div className="flex flex-col md:flex-row">
-                <div className="md:w-1/4 relative h-40 md:h-auto overflow-hidden">
-                    <img
-                        src={booking.image || dummyImage}
-                        alt={booking.venue}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 opacity-60"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-slate-950 to-transparent" />
-                    <div className="absolute top-4 left-4">
-                        <span className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border backdrop-blur-md ${meta.color}`}>
-                            {meta.label}
-                        </span>
-                    </div>
+        <MatchTicket booking={booking} meta={meta} playable={playable} past={past} venue={venue} index={index} fallbackImage={dummyImage}>
+            {!playable ? (
+                <p className="mt-3 px-2 text-[11px] font-bold text-slate-500 text-right">
+                    {pending
+                        ? 'Payment not finished. Book this slot again from the venue page to pay. Unpaid holds are released after 15 minutes.'
+                        : 'This slot was not secured. You can book it again from the venue page.'}
+                </p>
+            ) : (
+                <div className="mt-3 flex flex-wrap justify-end gap-2">
+                    <button
+                        onClick={() => navigate(`/tactics/${id}`)}
+                        className="px-4 py-2 rounded-xl bg-neon-green/10 hover:bg-neon-green text-neon-green hover:text-black font-black text-[10px] uppercase tracking-widest transition-all border border-neon-green/30 flex items-center gap-1.5"
+                    >
+                        <BookOpen size={13} /> Tactical Playbook
+                    </button>
+                    <button
+                        onClick={() => navigate(`/scorecards/${id}`)}
+                        className="px-4 py-2 rounded-xl bg-neon-blue/10 hover:bg-neon-blue text-neon-blue hover:text-black font-black text-[10px] uppercase tracking-widest transition-all border border-neon-blue/30 flex items-center gap-1.5"
+                    >
+                        <Activity size={13} /> Score Ledger
+                    </button>
+                    <button
+                        onClick={() => navigate(`/draft/${id}`)}
+                        className="px-4 py-2 rounded-xl bg-neon-yellow/10 hover:bg-neon-yellow text-neon-yellow hover:text-black font-black text-[10px] uppercase tracking-widest transition-all border border-neon-yellow/30 flex items-center gap-1.5"
+                    >
+                        <Flame size={13} /> Draft Room
+                    </button>
+                    <button
+                        onClick={onViewReceipt}
+                        className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white text-white hover:text-black font-black text-[10px] uppercase tracking-widest transition-all border border-white/10 flex items-center gap-1.5"
+                    >
+                        <Download size={13} /> Download PDF
+                    </button>
                 </div>
-
-                <div className="flex-1 p-6 flex flex-col justify-between">
-                    <div className="flex justify-between items-start mb-4">
-                        <div>
-                            <h3 className="text-xl font-black text-white italic uppercase mb-1 tracking-tighter">{booking.venue}</h3>
-                            <p className="text-xs font-bold text-slate-500 flex items-center gap-1 uppercase tracking-widest">
-                                <Trophy size={12} className="text-neon-blue"/> {booking.sport} Match
-                            </p>
-                        </div>
-                        <div className="text-right">
-                            <p className="text-xs text-slate-500 font-bold uppercase mb-1">{meta.paid ? 'Fee Paid' : 'Not charged'}</p>
-                            <span className={`text-xl font-black italic flex items-center gap-1 ${meta.paid ? 'text-neon-green' : 'text-slate-500 line-through'}`}>
-                                <IndianRupee size={16}/> {booking.price}
-                            </span>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4 pt-4 border-t border-white/5">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-xl bg-white/5 text-slate-400">
-                                <Calendar size={16}/>
-                            </div>
-                            <div>
-                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Schedule</p>
-                                <p className="text-sm font-bold text-white">{booking.date}</p>
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-xl bg-white/5 text-slate-400">
-                                <MapPin size={16}/>
-                            </div>
-                            <div>
-                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Slot Info</p>
-                                <p className="text-sm font-bold text-white truncate max-w-[120px]">{booking.time}</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {!playable && (
-                        <p className="mt-6 text-[11px] font-bold text-slate-500 text-right">
-                            {String(booking.status).toLowerCase() === 'pending'
-                                ? 'Payment not finished. Book this slot again from the venue page to pay — unpaid holds are released after 15 minutes.'
-                                : 'This slot was not secured. You can book it again from the venue page.'}
-                        </p>
-                    )}
-                    {playable && <div className="mt-6 flex flex-wrap justify-end gap-3">
-                        <button
-                            onClick={() => navigate(`/tactics/${booking._id || booking.id}`)}
-                            className="px-5 py-2 rounded-xl bg-neon-green/10 hover:bg-neon-green text-neon-green hover:text-black font-black text-[10px] uppercase tracking-widest transition-all border border-neon-green/30 flex items-center gap-1.5 shadow-[0_0_15px_rgba(57,255,20,0.15)] hover:scale-105 active:scale-95"
-                        >
-                            <BookOpen size={13} /> Tactical Playbook
-                        </button>
-                        <button
-                            onClick={() => navigate(`/scorecards/${booking._id || booking.id}`)}
-                            className="px-5 py-2 rounded-xl bg-neon-blue/10 hover:bg-neon-blue text-neon-blue hover:text-black font-black text-[10px] uppercase tracking-widest transition-all border border-neon-blue/30 flex items-center gap-1.5 shadow-[0_0_15px_rgba(0,240,255,0.15)] hover:scale-105 active:scale-95"
-                        >
-                            <Activity size={13} /> Score Ledger
-                        </button>
-                        <button
-                            onClick={() => navigate(`/draft/${booking._id || booking.id}`)}
-                            className="px-5 py-2 rounded-xl bg-neon-yellow/10 hover:bg-neon-yellow text-neon-yellow hover:text-black font-black text-[10px] uppercase tracking-widest transition-all border border-neon-yellow/30 flex items-center gap-1.5 shadow-[0_0_15px_rgba(255,230,0,0.15)] hover:scale-105 active:scale-95"
-                        >
-                            <Flame size={13} /> Draft Room
-                        </button>
-                        <button
-                            onClick={onViewReceipt}
-                            className="px-6 py-2 rounded-xl bg-white/5 hover:bg-white text-white hover:text-black font-black text-[10px] uppercase tracking-widest transition-all border border-white/10"
-                        >
-                            View Ticket
-                        </button>
-                    </div>}
-                </div>
-            </div>
-        </motion.div>
+            )}
+        </MatchTicket>
     );
 };
+
+const TicketGroup = ({ title, hint, items, past, venues, onViewReceipt }) => (
+    <section className="space-y-6">
+        <div className="flex items-baseline justify-between gap-4 pt-2">
+            <h2 className="text-sm font-black uppercase tracking-[0.3em] text-white whitespace-nowrap">
+                {title} <span className="text-slate-600">· {items.length}</span>
+            </h2>
+            {hint && <p className="hidden sm:block text-[10px] font-bold uppercase tracking-widest text-slate-600">{hint}</p>}
+        </div>
+        {items.map((booking, i) => (
+            <BookingTicket
+                key={booking.id}
+                booking={booking}
+                venue={venues[String(booking.venue || '').trim().toLowerCase()]}
+                past={past}
+                index={i}
+                onViewReceipt={() => onViewReceipt(booking)}
+            />
+        ))}
+    </section>
+);
 
 const TournamentCard = ({ registration }) => {
     return (
@@ -349,15 +315,25 @@ const TournamentCard = ({ registration }) => {
 
 
 export default function MyBookings() {
+    const navigate = useNavigate();
     const [selectedBooking, setSelectedBooking] = useState(null);
     const [bookingsData, setBookingsData] = useState([]);
     const [tournamentsData, setTournamentsData] = useState([]);
+    const [venueInfo, setVenueInfo] = useState({}); // lower-cased venue name -> { image, location }
     const [activeTab, setActiveTab] = useState('Matches'); // 'Matches' or 'Squads'
     const [loading, setLoading] = useState(true);
     const [toast, setToast] = useState({ message: null, type: 'info' });
 
     const fetchData = async () => {
         setLoading(true);
+        // Bookings only keep the venue's name, so look up photos and addresses separately (best effort)
+        apiClient.get('/venues').then((res) => {
+            const info = {};
+            (res.data?.data || []).forEach((v) => {
+                info[String(v.name || '').trim().toLowerCase()] = { image: v.images?.[0] || v.image, location: v.location };
+            });
+            setVenueInfo(info);
+        }).catch(() => {});
         try {
             const [bookingRes, tourRes] = await Promise.all([
                 apiClient.get('/bookings'),
@@ -373,8 +349,7 @@ export default function MyBookings() {
                     time: b.timeSlot,
                     price: b.price,
                     status: b.status,
-                    sport: b.sport,
-                    image: dummyImage
+                    sport: b.sport
                 }));
                 setBookingsData(mapped);
             }
@@ -393,6 +368,18 @@ export default function MyBookings() {
     useEffect(() => {
         fetchData();
     }, []);
+
+    // Future, still-valid bookings come first (soonest on top); everything else is history (latest on top)
+    const { upcoming, history } = useMemo(() => {
+        const now = Date.now();
+        const closed = ['cancelled', 'expired', 'rejected', 'refunded'];
+        const timed = bookingsData.map((b) => ({ b, at: kickoff(b)?.getTime() ?? null }));
+        const isUpcoming = (x) => x.at !== null && x.at >= now - 60 * 60 * 1000 && !closed.includes(String(x.b.status).toLowerCase());
+        return {
+            upcoming: timed.filter(isUpcoming).sort((x, y) => x.at - y.at).map((x) => x.b),
+            history: timed.filter((x) => !isUpcoming(x)).sort((x, y) => (y.at ?? 0) - (x.at ?? 0)).map((x) => x.b)
+        };
+    }, [bookingsData]);
 
     return (
         <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-neon-green selection:text-black">
@@ -413,7 +400,7 @@ export default function MyBookings() {
             </div>
 
             <main className="relative z-10 pt-32 pb-20 px-6">
-                <div className="max-w-4xl mx-auto">
+                <div className="max-w-5xl mx-auto">
 
                     {/* Unified Header */}
                     <div className="mb-12">
@@ -468,13 +455,24 @@ export default function MyBookings() {
                                         className="space-y-6"
                                     >
                                         {bookingsData.length > 0 ? (
-                                            bookingsData.map((booking) => (
-                                                <BookingCard
-                                                    key={booking.id}
-                                                    booking={booking}
-                                                    onViewReceipt={() => setSelectedBooking(booking)}
-                                                />
-                                            ))
+                                            <>
+                                                {upcoming.length > 0 ? (
+                                                    <TicketGroup title="Upcoming" hint="Tap a ticket for its entry QR" items={upcoming} venues={venueInfo} onViewReceipt={setSelectedBooking} />
+                                                ) : (
+                                                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-[2rem] border border-dashed border-white/10 bg-slate-900/30 px-8 py-6">
+                                                        <div>
+                                                            <p className="text-sm font-black uppercase tracking-widest text-white">No upcoming matches</p>
+                                                            <p className="text-xs font-bold text-slate-500 mt-1">Your next game is one booking away.</p>
+                                                        </div>
+                                                        <button onClick={() => navigate('/venues')} className="px-6 py-3 bg-white text-black font-black uppercase tracking-widest text-[10px] rounded-2xl hover:bg-neon-green transition-all">
+                                                            Find a ground
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                {history.length > 0 && (
+                                                    <TicketGroup title="History" items={history} past venues={venueInfo} onViewReceipt={setSelectedBooking} />
+                                                )}
+                                            </>
                                         ) : (
                                             <EmptyState 
                                                 title="No Active Matches" 
