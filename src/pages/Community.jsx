@@ -241,7 +241,7 @@ export default function Community() {
                                 transition={{ duration: 1, ease: "easeOut" }}
                                 className="relative bg-slate-900/40 backdrop-blur-2xl border border-white/10 rounded-[30px] p-8 shadow-2xl overflow-hidden group hover:border-white/20 transition-colors"
                             >
-                                <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
+                                <div className="absolute inset-0 opacity-[0.03] pointer-events-none" style={{ backgroundImage: `url(${process.env.PUBLIC_URL}/noise.svg)` }} />
                                 <div className="mb-8 relative z-10">
                                     <div className="flex items-center gap-2 mb-2">
                                         <span className="relative flex h-3 w-3">

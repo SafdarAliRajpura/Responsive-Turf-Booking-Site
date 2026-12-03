@@ -25,7 +25,7 @@ import Footer from '../components/common/Footer';
 
 import Header from '../components/common/Header';
 import apiClient from '../utils/apiClient';
-import { API_ORIGIN } from '../config';
+import { API_ORIGIN, assetUrl } from '../config';
 
 const avatars = [avatar1, avatar2, avatar3];
 
@@ -316,9 +316,9 @@ export default function Home() {
 
                     <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
                         {(categories.length > 0 ? categories.slice(0, 3) : [
-                            { title: 'Football', count: 12, desc: 'FIFA-grade floodlights and premium grass.', image: footballImg },
-                            { title: 'Cricket', count: 8, desc: 'Pro-level bowling machines and practice nets.', image: cricketImg },
-                            { title: 'Badminton', count: 5, desc: 'Indoor wooden courts with climate control.', image: badmintonImg }
+                            { title: 'Football', count: 12, desc: 'FIFA-grade floodlights and premium grass.', image: null },
+                            { title: 'Cricket', count: 8, desc: 'Pro-level bowling machines and practice nets.', image: null },
+                            { title: 'Badminton', count: 5, desc: 'Indoor wooden courts with climate control.', image: null }
                         ]).map((cat, i) => (
                             <motion.div
                                 key={i}
@@ -331,7 +331,8 @@ export default function Home() {
                                 className="group relative h-[450px] rounded-[2.5rem] overflow-hidden cursor-pointer border border-white/5 hover:border-neon-blue/40 transition-all shadow-2xl"
                             >
                                 <img 
-                                    src={cat.image?.startsWith('data') || cat.image?.startsWith('http') ? cat.image : (cat.image ? `${API_ORIGIN}${cat.image}` : [footballImg, cricketImg, badmintonImg][i % 3])} 
+                                    src={assetUrl(cat.image, [footballImg, cricketImg, badmintonImg][i % 3])}
+                                    onError={(e) => { const fallback = [footballImg, cricketImg, badmintonImg][i % 3]; if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback; }}
                                     alt={cat.title} 
                                     className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" 
                                 />
