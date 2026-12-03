@@ -35,8 +35,9 @@ TurfX connects athletes with sports venues. Players find a turf, pick a court an
 - **Live availability**: taken and past slots are blocked, and your slot is held for 15 minutes while you pay
 - **My Bookings as match tickets**: upcoming and past games with venue photos, kick-off, court and price. Flip a confirmed ticket to show its QR entry pass, or download it as a PDF
 - **Player card profile**: a collectible card styled by your skill tier, with an overall rating earned from XP, a holographic tilt and career stats on the back, plus a Rookie-to-Legend career path and a badge cabinet
-- **Tournaments**: browse events, register your squad and pay the entry fee online
-- **Community**: discussions, events and a leaderboard of top players
+- **Tournaments**: a featured event with a live countdown to the registration deadline, slots-filled meters and a knockout bracket preview showing registered squads, open slots and byes
+- **Squad builder**: register in three steps (team, roster, review) with starters and subs, captain auto-fill and checks at every step, then pay the entry fee with Razorpay
+- **Community**: a Hall of Fame podium of player cards in each player's tier colours, discussions with topic filters and shareable links, and local meetups
 
 ### 🎯 Arena Pro
 - **Tactical Playbook**: drag-and-drop formations for football and box cricket, with movement arrows, undo/redo and lineup cards
@@ -67,6 +68,14 @@ TurfX connects athletes with sports venues. Players find a turf, pick a court an
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/match-tickets.jpg" alt="My Bookings with a ticket flipped to its QR entry pass"/><p align="center"><b>My Bookings</b>: flip tickets with QR entry passes</p></td>
+    <td width="50%"><img src="docs/screenshots/tournaments.jpg" alt="Tournaments page with a featured event, registration countdown and slots meter"/><p align="center"><b>Tournaments</b>: featured event and live countdown</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/bracket.jpg" alt="Knockout bracket preview from the round of 16 to the champion"/><p align="center"><b>Bracket preview</b>: the road to the final</p></td>
+    <td width="50%"><img src="docs/screenshots/squad-builder.jpg" alt="Squad builder roster step with starters and a sub"/><p align="center"><b>Squad builder</b>: team, roster and review</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/community.jpg" alt="Community Hall of Fame podium with tier-coloured player cards"/><p align="center"><b>Community</b>: Hall of Fame podium</p></td>
     <td width="50%"><img src="docs/screenshots/draft-room.png" alt="Draft room"/><p align="center"><b>Draft Room</b>: coin toss and captains' draft</p></td>
   </tr>
   <tr>
@@ -164,6 +173,8 @@ src/
 │   ├── booking/         # Booking page: gallery, court, date and slot pickers, summary, ticket
 │   ├── bookings/        # Flip match tickets for My Bookings
 │   ├── profile/         # Player card and skill tiers
+│   ├── tournaments/     # Countdown, slots meter, bracket preview
+│   ├── community/       # Leaderboard podium and discussion cards
 │   ├── draft/           # Draft Room (State and Strategy patterns)
 │   ├── scorecard/       # Score Ledger (Strategy and Factory patterns)
 │   └── tactics/         # Tactical Playbook (Strategy and Memento patterns)
