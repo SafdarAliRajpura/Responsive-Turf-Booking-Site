@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { animate, useInView, useReducedMotion } from 'framer-motion';
+import { useInView, useReducedMotion } from 'framer-motion';
+
+// easeOutExpo: fast start, gentle landing
+const ease = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 
 /**
  * Counts from 0 up to `value` the first time it scrolls into view.
@@ -18,12 +21,16 @@ export default function CountUp({ value, duration = 1.4, format = (n) => n.toLoc
             setDisplay(target);
             return undefined;
         }
-        const controls = animate(0, target, {
-            duration,
-            ease: [0.16, 1, 0.3, 1],
-            onUpdate: (v) => setDisplay(Math.round(v))
-        });
-        return () => controls.stop();
+        // a plain rAF tween keeps framer-motion's animate() (≈5 kB) out of the main bundle
+        let frame;
+        const start = performance.now();
+        const tick = (now) => {
+            const p = Math.min((now - start) / (duration * 1000), 1);
+            setDisplay(Math.round(target * ease(p)));
+            if (p < 1) frame = requestAnimationFrame(tick);
+        };
+        frame = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(frame);
     }, [inView, target, duration, reduceMotion]);
 
     return <span ref={ref} className={`tabular-nums ${className}`}>{format(display)}</span>;

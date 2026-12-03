@@ -6,11 +6,10 @@ import SplitText from '../components/common/SplitText';
 import {
     Trophy, Users,
     MapPin, Star, ArrowRight,
-    Shield, Smartphone, Globe, Activity, Quote
+    Shield, Smartphone, Globe, Activity, Quote, Zap
 } from 'lucide-react';
 
 // Local Image Imports
-import heroBgImg from '../assets/images/home/hero-bg.jpg';
 import footballImg from '../assets/images/home/night-football.jpg';
 import cricketImg from '../assets/images/home/cricket.jpg';
 import badmintonImg from '../assets/images/home/badminton.jpg';
@@ -26,6 +25,24 @@ import Footer from '../components/common/Footer';
 import Header from '../components/common/Header';
 import apiClient from '../utils/apiClient';
 import { API_ORIGIN, assetUrl } from '../config';
+import TiltCard from '../components/fx/TiltCard';
+import CountUp from '../components/fx/CountUp';
+import Lazy3D from '../components/fx/Lazy3D';
+
+const loadHeroScene = () => import('../features/home/HeroParticles');
+// Still version of the hero art for reduced motion or no WebGL (desktop only; phones keep the plain gradient)
+const HeroFallback = () => (
+    <div aria-hidden className="hidden lg:flex absolute inset-y-0 right-[max(1.5rem,calc((100vw-80rem)/2+1.5rem))] w-[45%] items-center justify-center">
+        <div className="relative w-[440px] h-[440px]">
+            <div className="absolute inset-0 rounded-full border border-neon-green/25" />
+            <div className="absolute inset-12 rounded-full border border-dashed border-neon-blue/25" />
+            <div className="absolute inset-24 rounded-full border border-white/10" />
+            <div className="absolute inset-[30%] rounded-full bg-neon-green/15 blur-3xl" />
+            <Zap className="absolute inset-0 m-auto w-28 h-28 text-neon-green fill-neon-green/20 drop-shadow-[0_0_30px_rgba(57,255,20,0.6)]" />
+        </div>
+    </div>
+);
+const formatPlayers = (n) => (n > 1000 ? `${(n / 1000).toFixed(1)}k` : n.toLocaleString());
 
 const avatars = [avatar1, avatar2, avatar3];
 
@@ -36,7 +53,7 @@ const colorVariants = {
     'neon-green': 'text-neon-green bg-neon-green/10',
 };
 
-const StatCard = ({ icon: Icon, label, value, color }) => (
+const StatCard = ({ icon: Icon, label, value, format, color }) => (
     <motion.div
         whileHover={{ y: -5 }}
         className="bg-slate-900/50 backdrop-blur-md border border-white/5 rounded-2xl p-4 flex items-center gap-4"
@@ -46,7 +63,7 @@ const StatCard = ({ icon: Icon, label, value, color }) => (
         </div>
         <div>
             <p className="text-slate-400 text-xs font-medium uppercase tracking-wider">{label}</p>
-            <p className="text-xl font-bold text-white">{value}</p>
+            <p className="text-xl font-bold text-white"><CountUp value={value} format={format} /></p>
         </div>
     </motion.div>
 );
@@ -135,9 +152,16 @@ export default function Home() {
 
             <main className="relative z-10 max-w-7xl mx-auto px-6 py-12">
 
-                {/* Hero Section */}
-                <div className="flex flex-col lg:flex-row items-center gap-12 mb-24">
-                    <div className="lg:w-1/2 space-y-8">
+                {/* Hero: headline on the left, interactive particle sports on a full-width 3D layer behind */}
+                <section className="relative mb-24 min-h-[560px] lg:min-h-[min(720px,calc(100vh-80px))] flex items-center">
+                    <div className="absolute -top-12 bottom-0 left-1/2 w-screen -translate-x-1/2">
+                        <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_72%_45%,rgba(57,255,20,0.12),transparent_55%)]" />
+                        {/* 3D only from 1024px up: below that the hero is one column and the shape would sit behind the headline */}
+                        <Lazy3D load={loadHeroScene} placeholder={null} fallback={<HeroFallback />} smallScreen="(max-width: 1023px)" />
+                        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-slate-950 to-transparent" />
+                    </div>
+
+                    <div className="relative z-10 w-full lg:w-1/2 space-y-8">
                         <motion.div
                             initial={{ opacity: 0, x: -50 }}
                             animate={{ opacity: 1, x: 0 }}
@@ -199,98 +223,12 @@ export default function Home() {
                             transition={{ delay: 0.8, duration: 0.8, ease: "easeOut" }}
                             className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4"
                         >
-                            <StatCard icon={Trophy} label="Tournaments" value={`${stats.tournaments} Live`} color="neon-yellow" />
-                            <StatCard icon={MapPin} label="Venues" value={`${stats.venues}+`} color="neon-pink" />
-                            <StatCard icon={Users} label="Players" value={stats.users > 1000 ? `${(stats.users/1000).toFixed(1)}k` : stats.users} color="neon-blue" />
+                            <StatCard icon={Trophy} label="Tournaments" value={loading ? 0 : stats.tournaments} format={(n) => `${n} Live`} color="neon-yellow" />
+                            <StatCard icon={MapPin} label="Venues" value={loading ? 0 : stats.venues} format={(n) => `${n}+`} color="neon-pink" />
+                            <StatCard icon={Users} label="Players" value={loading ? 0 : stats.users} format={formatPlayers} color="neon-blue" />
                         </motion.div>
                     </div>
-
-                    <div className="lg:w-1/2 relative group">
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.9, rotate: 6 }}
-                            animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                            transition={{ duration: 1.2, ease: "easeOut" }}
-                            className="relative z-10 rounded-[3rem] overflow-hidden border-8 border-slate-900/50 shadow-2xl shadow-neon-blue/20"
-                        >
-                            <img
-                                src={
-                                    stats.featuredVenue.image 
-                                        ? (stats.featuredVenue.image.startsWith('data:') || stats.featuredVenue.image.startsWith('http') 
-                                            ? stats.featuredVenue.image 
-                                            : `${API_ORIGIN}${stats.featuredVenue.image.startsWith('/') ? '' : '/'}${stats.featuredVenue.image}`)
-                                        : heroBgImg
-                                }
-                                alt={stats.featuredVenue.name}
-                                className="w-full h-[600px] object-cover transition-transform duration-1000 group-hover:scale-110"
-                                onError={(e) => { e.target.onerror = null; e.target.src = heroBgImg; }}
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent" />
-
-                            <div className="absolute top-8 left-8">
-                                <span className="px-4 py-2 bg-neon-yellow text-black font-black uppercase text-[10px] tracking-widest rounded-full shadow-[0_0_20px_rgba(250,204,21,0.4)] flex items-center gap-2">
-                                    <Star className="w-3 h-3 fill-current" /> Highest Rated Arena
-                                </span>
-                            </div>
-
-                            <div className="absolute bottom-8 left-8 right-8 bg-slate-950/40 backdrop-blur-2xl border border-white/10 p-8 rounded-[2.5rem] shadow-2xl group-hover:border-neon-blue/40 transition-colors">
-                                <div className="flex items-center justify-between mb-4">
-                                    <div>
-                                        <h4 className="text-white font-black text-3xl italic uppercase leading-none mb-1 tracking-tighter">
-                                            {stats.featuredVenue.name}
-                                        </h4>
-                                        <p className="text-neon-blue text-xs font-bold uppercase tracking-widest flex items-center gap-2">
-                                            <MapPin className="w-3 h-3" /> {stats.featuredVenue.location}
-                                        </p>
-                                    </div>
-                                    <div className="flex flex-col items-center">
-                                        <div className="text-neon-yellow flex items-center gap-1 drop-shadow-[0_0_10px_rgba(250,204,21,0.5)]">
-                                            <Star className="w-6 h-6 fill-current" />
-                                            <span className="text-3xl font-black italic">{stats.featuredVenue.rating || '5.0'}</span>
-                                        </div>
-                                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-tighter">Elite Score</span>
-                                    </div>
-                                </div>
-                                
-                                <div className="h-px w-full bg-white/10 mb-6" />
-
-                                <div className="flex items-center justify-between">
-                                    <div className="flex flex-col">
-                                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Popular with Pros</span>
-                                        <div className="flex -space-x-3">
-                                            {(stats.featuredVenueAvatars?.length > 0 ? stats.featuredVenueAvatars : [avatar1, avatar2, avatar3]).map((av, i) => (
-                                                <div key={i} className="w-10 h-10 rounded-full border-2 border-slate-900 bg-slate-800 overflow-hidden ring-2 ring-neon-blue/20">
-                                                    <img 
-                                                        src={
-                                                            av && (av.startsWith('data:') || av.startsWith('http'))
-                                                                ? av
-                                                                : `${API_ORIGIN}${av?.startsWith('/') ? '' : '/'}${av || 'user-default.jpg'}`
-                                                        } 
-                                                        alt="Player" 
-                                                        className="w-full h-full object-cover" 
-                                                        onError={(e) => { e.target.onerror = null; e.target.src = avatar1; }}
-                                                    />
-                                                </div>
-                                            ))}
-                                            <div className="w-10 h-10 rounded-full border-2 border-slate-900 bg-slate-900 flex items-center justify-center text-[10px] font-black text-white ring-2 ring-neon-blue/20">
-                                                +{stats.featuredVenueBookingCount || '10'}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <button 
-                                        onClick={() => navigate('/venues')} 
-                                        className="px-8 py-4 bg-white text-black text-xs font-black uppercase tracking-widest rounded-2xl hover:bg-neon-green hover:shadow-[0_0_30px_rgba(57,255,20,0.4)] transition-all transform active:scale-95"
-                                    >
-                                        Play Now
-                                    </button>
-                                </div>
-                            </div>
-                        </motion.div>
-
-                        {/* Decorative Elements around Image */}
-                        <div className="absolute top-10 -right-10 w-24 h-24 bg-neon-pink rounded-2xl rotate-12 blur-2xl opacity-40 animate-pulse" />
-                        <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-neon-blue rounded-full blur-3xl opacity-40" />
-                    </div>
-                </div>
+                </section>
 
                 {/* Dynamic Sport Categories */}
                 <div className="mb-32">
@@ -326,33 +264,45 @@ export default function Home() {
                                 whileInView={{ opacity: 1, y: 0 }}
                                 viewport={{ once: true }}
                                 transition={{ delay: i * 0.1, duration: 0.8 }}
-                                whileHover={{ scale: 1.02 }}
-                                onClick={() => navigate(`/venues?sport=${cat.title}`)}
-                                className="group relative h-[450px] rounded-[2.5rem] overflow-hidden cursor-pointer border border-white/5 hover:border-neon-blue/40 transition-all shadow-2xl"
+                                className="h-[450px]"
                             >
-                                <img 
-                                    src={assetUrl(cat.image, [footballImg, cricketImg, badmintonImg][i % 3])}
-                                    onError={(e) => { const fallback = [footballImg, cricketImg, badmintonImg][i % 3]; if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback; }}
-                                    alt={cat.title} 
-                                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" 
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent group-hover:from-slate-950 transition-colors" />
-                                
-                                <div className="absolute top-6 right-6">
-                                    <div className="px-4 py-2 bg-slate-950/60 backdrop-blur-md border border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-neon-blue shadow-xl">
-                                        {cat.count} Arenas
+                                <TiltCard
+                                    max={9}
+                                    radius="2.5rem"
+                                    role="link"
+                                    tabIndex={0}
+                                    aria-label={`Browse ${cat.title} venues`}
+                                    onClick={() => navigate(`/venues?sport=${cat.title}`)}
+                                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/venues?sport=${cat.title}`); } }}
+                                    className="group relative h-full cursor-pointer rounded-[2.5rem] shadow-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-neon-green"
+                                >
+                                    {/* photo layer (clipped); the text layers float above it */}
+                                    <div className="absolute inset-0 rounded-[2.5rem] overflow-hidden border border-white/5 group-hover:border-neon-blue/40 transition-colors">
+                                        <img
+                                            src={assetUrl(cat.image, [footballImg, cricketImg, badmintonImg][i % 3])}
+                                            onError={(e) => { const fallback = [footballImg, cricketImg, badmintonImg][i % 3]; if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback; }}
+                                            alt={cat.title}
+                                            className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110"
+                                        />
+                                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
                                     </div>
-                                </div>
 
-                                <div className="absolute bottom-0 left-0 p-8 w-full group-hover:pb-10 transition-all">
-                                    <motion.div className="w-12 h-1 bg-neon-blue mb-4 transform origin-left transition-transform duration-300 group-hover:scale-x-150 group-hover:bg-neon-green" />
-                                    <h3 className="text-4xl font-black text-white mb-2 uppercase italic tracking-tighter group-hover:text-neon-blue transition-colors">{cat.title}</h3>
-                                    <p className="text-slate-300 text-sm font-medium line-clamp-2 mb-6 group-hover:text-white transition-colors">{cat.desc}</p>
-
-                                    <div className="flex items-center gap-3 text-white font-black uppercase tracking-widest text-[10px] group-hover:text-neon-green transition-colors">
-                                        Check Availability <ArrowRight className="w-4 h-4 group-hover:translate-x-2 transition-transform" />
+                                    <div className="absolute top-6 right-6" style={{ transform: 'translateZ(40px)' }}>
+                                        <div className="px-4 py-2 bg-slate-950/60 backdrop-blur-md border border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-neon-blue shadow-xl">
+                                            {cat.count} Arenas
+                                        </div>
                                     </div>
-                                </div>
+
+                                    <div className="absolute bottom-0 left-0 p-8 w-full" style={{ transform: 'translateZ(60px)' }}>
+                                        <div className="w-12 h-1 bg-neon-blue mb-4 transform origin-left transition-transform duration-300 group-hover:scale-x-150 group-hover:bg-neon-green" />
+                                        <h3 className="text-4xl font-black text-white mb-2 uppercase italic tracking-tighter drop-shadow-[0_6px_18px_rgba(0,0,0,0.6)] group-hover:text-neon-blue transition-colors">{cat.title}</h3>
+                                        <p className="text-slate-300 text-sm font-medium line-clamp-2 mb-6 group-hover:text-white transition-colors">{cat.desc}</p>
+
+                                        <div className="flex items-center gap-3 text-white font-black uppercase tracking-widest text-[10px] group-hover:text-neon-green transition-colors">
+                                            Check Availability <ArrowRight className="w-4 h-4 group-hover:translate-x-2 transition-transform" />
+                                        </div>
+                                    </div>
+                                </TiltCard>
                             </motion.div>
                         ))}
                     </div>
