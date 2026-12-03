@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 
 import loginBg from '../../../assets/images/auth/login-bg.jpg';
 import Toast from '../../../components/ui/Toast';
+import { API_BASE_URL } from '../../../config';
 
 export default function PartnerLogin() {
     const navigate = useNavigate();
@@ -37,7 +38,7 @@ export default function PartnerLogin() {
         if (validateForm()) {
             setIsLoading(true);
             try {
-                const response = await fetch('http://localhost:5000/api/auth/login', {
+                const response = await fetch(`${API_BASE_URL}/auth/login`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email: data.email, password: data.password })

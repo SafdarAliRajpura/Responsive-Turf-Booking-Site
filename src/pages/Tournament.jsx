@@ -110,19 +110,20 @@ const TournamentCard = ({ tournament, index, onRegister }) => (
             <div className="mt-auto">
                 <button
                     onClick={() => onRegister(tournament.id)}
-                    disabled={tournament.status === 'Housefull' || tournament.status === 'Completed'}
+                    disabled={['Housefull', 'Completed', 'Closed'].includes(tournament.status)}
                     className={`w-full py-4 font-black uppercase tracking-widest rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 group/btn ${
-                        (tournament.status === 'Housefull' || tournament.status === 'Completed') 
+                        ['Housefull', 'Completed', 'Closed'].includes(tournament.status)
                         ? 'bg-slate-800 text-slate-500 cursor-not-allowed grayscale' 
                         : 'bg-white text-black hover:bg-neon-green hover:shadow-neon-green/20 hover:scale-[1.02] active:scale-[0.98]'
                     }`}
                 >
                     {tournament.status === 'Housefull' ? 'Tournament Full' : 
-                     tournament.status === 'Completed' ? 'Event Ended' : 
+                     tournament.status === 'Completed' ? 'Event Ended' :
+                     tournament.status === 'Closed' ? 'Registration Closed' : 
                      <>Register Team <ArrowRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" /></>}
                 </button>
                 <p className="text-center text-slate-500 text-xs mt-3">
-                    {tournament.slotsLeft} spots remaining
+                    {tournament.closedReason || `${tournament.slotsLeft} spots remaining`}
                 </p>
             </div>
         </div>
@@ -164,14 +165,15 @@ export default function Tournament() {
 
                 // Map Tournaments with Dynamic Logic
                 const mapped = rawData.map(t => {
-                    const slotsLeft = Math.max(0, parseInt(t.totalSlots || 0) - parseInt(t.registeredTeams || 0));
-                    let displayStatus = t.status;
-                    
-                    if (t.status === 'Upcoming' || t.status === 'Ongoing') {
-                        if (slotsLeft === 0) displayStatus = 'Housefull';
-                        else if (slotsLeft < 5) displayStatus = 'Filling Fast';
-                        else displayStatus = 'Open';
-                    }
+                    // The API computes registration state (date, deadline, capacity); fall back for older responses
+                    const slotsLeft = t.slotsLeft ?? Math.max(0, parseInt(t.totalSlots || 0) - parseInt(t.registeredTeams || 0));
+                    const status = t.computedStatus || t.status;
+                    let displayStatus;
+                    if (status === 'Completed') displayStatus = 'Completed';
+                    else if (slotsLeft === 0) displayStatus = 'Housefull';
+                    else if (t.isRegistrationOpen === false) displayStatus = 'Closed';
+                    else if (slotsLeft < 5) displayStatus = 'Filling Fast';
+                    else displayStatus = 'Open';
 
                     return {
                         id: t._id,
@@ -184,7 +186,8 @@ export default function Tournament() {
                         prizePool: t.prizePool,
                         entryFee: t.entryFee,
                         format: t.teamSize ? `${t.teamSize}v${t.teamSize}` : (t.format || 'Open'),
-                        slotsLeft: slotsLeft
+                        slotsLeft: slotsLeft,
+                        closedReason: t.closedReason || null
                     };
                 });
                 

@@ -8,6 +8,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 
 import Toast from '../../../components/ui/Toast';
+import { API_BASE_URL } from '../../../config';
 
 const InputGroup = ({ icon: Icon, placeholder, value, onChange, type = "text", focused, setFocused, name }) => (
     <div className="group relative">
@@ -63,10 +64,12 @@ export default function PartnerOnboarding() {
     const [payoutMethod, setPayoutMethod] = useState('upi');
     
     // Form Data
+    // Prefill contact details from the partner's account
+    const storedUser = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } })();
     const [data, setData] = useState({
         businessName: '',
-        supportEmail: '',
-        supportPhone: '',
+        supportEmail: storedUser.email || '',
+        supportPhone: storedUser.mobileNumber ? String(storedUser.mobileNumber) : '',
         gstNumber: '',
         accountHolderName: '',
         accountNumber: '',
@@ -127,7 +130,7 @@ export default function PartnerOnboarding() {
         setTimeout(async () => {
             try {
                 const token = localStorage.getItem('token');
-                const response = await fetch('http://localhost:5000/api/auth/onboard', {
+                const response = await fetch(`${API_BASE_URL}/auth/onboard`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
                     body: JSON.stringify({ ...data, brandLogo: brandLogo || '' })

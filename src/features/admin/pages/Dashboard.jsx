@@ -7,6 +7,7 @@ import {
     FileText, Zap, Share2, Target, Activity, Loader2, CheckCircle
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { API_BASE_URL } from '../../../config';
 
 const StatCard = ({ title, value, trend, trendValue, icon: Icon, color, isLoading }) => {
     const colorMap = {
@@ -73,7 +74,7 @@ export default function Dashboard() {
                 const token = localStorage.getItem('token');
                 if (!token) return;
 
-                const res = await fetch('http://localhost:5000/api/analytics/dashboard', {
+                const res = await fetch(`${API_BASE_URL}/analytics/dashboard`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 const data = await res.json();

@@ -157,7 +157,7 @@ export default function AddTurf() {
 
         // Convert all files to base64 so they store cleanly in DB
         let imagesArray = [];
-        let primaryImage = "http://localhost:5000/uploads/venue_default.jpg";
+        let primaryImage = null;
         
         if (files.length > 0) {
             try {
@@ -182,9 +182,6 @@ export default function AddTurf() {
             courts: courts.map(c => ({ name: c.name, category: c.category, price: Number(c.price) })),
             amenities,
             slots: [...selectedSlots].sort((a, b) => availableTimeSlots.indexOf(a) - availableTimeSlots.indexOf(b)),
-            status: 'Active',
-            rating: 5.0,
-            distance: '1.2 km', 
             weekendPrice: Number(pricingRules.weekendPrice) || null,
             peakHourPrice: Number(pricingRules.peakHourPrice) || null,
             image: primaryImage,
@@ -195,10 +192,10 @@ export default function AddTurf() {
         try {
             const res = await apiClient.post('/venues', submissionData);
             if (res.data.success) {
-                setToast({ message: "Turf created successfully in Live DB!", type: 'success' });
-                setTimeout(() => navigate('/partner/turfs'), 1500);
+                setToast({ message: res.data.data?.status === 'Pending' ? "Turf submitted! It will go live once an admin approves it." : "Turf created and live.", type: 'success' });
+                setTimeout(() => navigate('/partner/turfs'), 2200);
             } else {
-                setToast({ message: "Failed to create turf", type: 'error' });
+                setToast({ message: res.data.message || "Failed to create turf", type: 'error' });
             }
         } catch (err) {
             console.error("Error creating turf:", err);

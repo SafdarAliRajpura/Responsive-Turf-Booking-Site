@@ -4,6 +4,17 @@ import { MapPin, Star, IndianRupee, Ban, CheckCircle, X, ChevronDown, Filter as 
 import footballImg from '../../../assets/images/home/night-football.jpg';
 
 import Toast from '../../../components/ui/Toast';
+import { API_BASE_URL } from '../../../config';
+
+// How each venue status is presented to the admin
+const VENUE_STATUS = {
+    Active: { label: 'Operational', badge: 'bg-emerald-500/20 text-emerald-500 border-emerald-500/30', text: 'text-emerald-500' },
+    Pending: { label: 'Awaiting approval', badge: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', text: 'text-yellow-400' },
+    Closed: { label: 'Closed by partner', badge: 'bg-slate-500/20 text-slate-300 border-slate-500/30', text: 'text-slate-300' },
+    Banned: { label: 'Suspended', badge: 'bg-red-500/20 text-red-500 border-red-500/30', text: 'text-red-500' }
+};
+const statusMeta = (status) => VENUE_STATUS[status] || VENUE_STATUS.Pending;
+const STATUS_ORDER = { Pending: 0, Active: 1, Closed: 2, Banned: 3 };
 
 export default function Venues() {
     const [toast, setToast] = useState({ message: null, type: 'info' });
@@ -16,7 +27,7 @@ export default function Venues() {
 
     const fetchVenues = async () => {
         try {
-            const res = await fetch('http://localhost:5000/api/venues', {
+            const res = await fetch(`${API_BASE_URL}/venues?all=true`, {
                 headers: {
                     'Authorization': `Bearer ${localStorage.getItem('token')}`
                 }
@@ -39,6 +50,8 @@ export default function Venues() {
                          avatar: v.owner.user_profile
                     } : null
                 }));
+                // Listings waiting for review first
+                mappedVenues.sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9));
                 setVenues(mappedVenues);
             }
         } catch (err) {
@@ -55,7 +68,7 @@ export default function Venues() {
 
     const handleUpdateStatus = async (id, newStatus) => {
         try {
-            const res = await fetch(`http://localhost:5000/api/venues/${id}`, {
+            const res = await fetch(`${API_BASE_URL}/venues/${id}`, {
                 method: 'PATCH',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -65,11 +78,11 @@ export default function Venues() {
             });
             const data = await res.json();
             if (data.success) {
-                setToast({ message: `Turf is now ${newStatus}`, type: 'success' });
+                setToast({ message: `${data.data?.name || 'Turf'} is now ${statusMeta(newStatus).label.toLowerCase()}`, type: 'success' });
                 // Update local list
                 setVenues(prev => prev.map(v => v.id === id ? { ...v, status: newStatus } : v));
             } else {
-                setToast({ message: "Failed to update turf status.", type: 'error' });
+                setToast({ message: data.message || "Failed to update turf status.", type: 'error' });
             }
         } catch (e) {
             console.error(e);
@@ -137,7 +150,7 @@ export default function Venues() {
                                 <div className="grid grid-cols-2 gap-6 mb-8">
                                     <div className="bg-slate-950 rounded-2xl p-4 border border-white/5">
                                         <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Status</p>
-                                        <p className={`font-black uppercase italic tracking-tighter ${selectedVenue.status === 'Active' ? 'text-emerald-500' : 'text-red-500'}`}>{selectedVenue.status === 'Active' ? 'Operational' : 'Suspended'}</p>
+                                        <p className={`font-black uppercase italic tracking-tighter ${statusMeta(selectedVenue.status).text}`}>{statusMeta(selectedVenue.status).label}</p>
                                     </div>
                                     <div className="bg-slate-950 rounded-2xl p-4 border border-white/5">
                                         <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Hourly Price</p>
@@ -186,8 +199,8 @@ export default function Venues() {
                 {[
                     { label: 'Total Listings', val: venues.length, color: 'text-white' },
                     { label: 'Operational', val: venues.filter(v=>v.status==='Active').length, color: 'text-emerald-500' },
-                    { label: 'Suspended', val: venues.filter(v=>v.status==='Banned').length, color: 'text-red-500' },
-                    { label: 'High Rating', val: venues.filter(v=>v.rating >= 4.5).length, color: 'text-neon-yellow drop-shadow-[0_0_10px_rgba(255,255,0,0.3)]' }
+                    { label: 'Awaiting Approval', val: venues.filter(v=>v.status==='Pending').length, color: 'text-neon-yellow drop-shadow-[0_0_10px_rgba(255,255,0,0.3)]' },
+                    { label: 'Suspended', val: venues.filter(v=>v.status==='Banned').length, color: 'text-red-500' }
                 ].map((s,i)=>(
                     <div key={i} className="bg-slate-900/50 backdrop-blur-sm border border-white/5 p-5 rounded-[2rem] hover:bg-white/5 transition-all">
                         <p className="text-[10px] font-black uppercase text-slate-500 tracking-widest mb-1.5">{s.label}</p>
@@ -266,11 +279,8 @@ export default function Venues() {
                                 <Star className="w-3 h-3 text-neon-yellow fill-current" />
                                 <span className="text-xs font-bold text-white">{venue.rating}</span>
                             </div>
-                            <div className={`absolute bottom-4 left-4 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider backdrop-blur-md border ${venue.status === 'Active'
-                                ? 'bg-emerald-500/20 text-emerald-500 border-emerald-500/30'
-                                : 'bg-red-500/20 text-red-500 border-red-500/30'
-                                }`}>
-                                {venue.status === 'Active' ? 'Operational' : 'Suspended'}
+                            <div className={`absolute bottom-4 left-4 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider backdrop-blur-md border ${statusMeta(venue.status).badge}`}>
+                                {statusMeta(venue.status).label}
                             </div>
                         </div>
 
@@ -300,7 +310,23 @@ export default function Venues() {
                                         {venue.price}
                                     </p>
                                 </div>
-                                {venue.status === 'Banned' ? (
+                                {venue.status === 'Pending' ? (
+                                    <div className="flex gap-2">
+                                        <button
+                                            onClick={(e) => { e.stopPropagation(); handleUpdateStatus(venue.id, 'Active'); }}
+                                            className="px-4 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-[10px] font-black uppercase tracking-widest text-emerald-500 border border-emerald-500/20 transition-all flex items-center gap-2"
+                                        >
+                                            <CheckCircle className="w-3 h-3" /> Approve
+                                        </button>
+                                        <button
+                                            onClick={(e) => { e.stopPropagation(); handleUpdateStatus(venue.id, 'Banned'); }}
+                                            className="px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-[10px] font-black uppercase tracking-widest text-red-500 border border-red-500/20 transition-all flex items-center gap-2"
+                                            title="Reject listing"
+                                        >
+                                            <Ban className="w-3 h-3" /> Reject
+                                        </button>
+                                    </div>
+                                ) : venue.status === 'Banned' ? (
                                     <button 
                                         onClick={(e) => { e.stopPropagation(); handleUpdateStatus(venue.id, 'Active'); }}
                                         className="px-4 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-[10px] font-black uppercase tracking-widest text-emerald-500 border border-emerald-500/20 transition-all flex items-center gap-2"

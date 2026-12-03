@@ -5,6 +5,7 @@ import { Mail, Lock, User, ArrowRight, Github, Twitter, Eye, EyeOff, Phone, Shie
 import registerBg from '../../assets/images/auth/register-bg.jpg';
 
 import Toast from '../../components/ui/Toast';
+import { API_BASE_URL } from '../../config';
 
 export default function Register({ onRegister, onLoginClick }) {
     const [focused, setFocused] = useState(null);
@@ -64,7 +65,7 @@ export default function Register({ onRegister, onLoginClick }) {
         e.preventDefault();
         if (validateForm()) {
             try {
-                const response = await fetch('http://localhost:5000/api/auth/register', {
+                const response = await fetch(`${API_BASE_URL}/auth/register`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

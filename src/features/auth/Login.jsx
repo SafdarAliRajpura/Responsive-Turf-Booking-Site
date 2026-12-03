@@ -5,6 +5,7 @@ import { Mail, Lock, ArrowRight, Github, Twitter, Eye, EyeOff } from 'lucide-rea
 import loginBg from '../../assets/images/auth/login-bg.jpg';
 
 import Toast from '../../components/ui/Toast';
+import { API_BASE_URL } from '../../config';
 
 export default function Login({ onLogin, onRegisterClick }) {
     const [focused, setFocused] = useState(null);
@@ -39,7 +40,7 @@ export default function Login({ onLogin, onRegisterClick }) {
         e.preventDefault();
         if (validateForm()) {
             try {
-                const response = await fetch('http://localhost:5000/api/auth/login', {
+                const response = await fetch(`${API_BASE_URL}/auth/login`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

@@ -297,19 +297,19 @@ export default function PitchCanvas({
                         <rect x="25%" y="4%" width="50%" height="16%" />
                         <rect x="36%" y="4%" width="28%" height="7%" />
                         <circle cx="50%" cy="14%" r="1%" fill="white" fillOpacity="0.4" />
-                        <path d="M 40% 20% A 10% 10% 0 0 0 60% 20%" />
+                        <svg x="0" y="0" width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" overflow="visible"><path d="M 40 20 A 10 10 0 0 0 60 20" vectorEffect="non-scaling-stroke" /></svg>
 
                         {/* Bottom Goal Box (Our Goal) */}
                         <rect x="25%" y="80%" width="50%" height="16%" />
                         <rect x="36%" y="89%" width="28%" height="7%" />
                         <circle cx="50%" cy="86%" r="1%" fill="white" fillOpacity="0.4" />
-                        <path d="M 40% 80% A 10% 10% 0 0 1 60% 80%" />
+                        <svg x="0" y="0" width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" overflow="visible"><path d="M 40 80 A 10 10 0 0 1 60 80" vectorEffect="non-scaling-stroke" /></svg>
 
-                        {/* Corner Arcs */}
-                        <path d="M 5% 7% A 3% 3% 0 0 0 8% 4%" />
-                        <path d="M 95% 7% A 3% 3% 0 0 1 92% 4%" />
-                        <path d="M 5% 93% A 3% 3% 0 0 1 8% 96%" />
-                        <path d="M 95% 93% A 3% 3% 0 0 0 92% 96%" />
+                        {/* Corner Arcs (0-100 viewBox; path data cannot use %) */}
+                        <svg x="0" y="0" width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" overflow="visible"><path d="M 5 7 A 3 3 0 0 0 8 4" vectorEffect="non-scaling-stroke" />
+                        <path d="M 95 7 A 3 3 0 0 1 92 4" vectorEffect="non-scaling-stroke" />
+                        <path d="M 5 93 A 3 3 0 0 1 8 96" vectorEffect="non-scaling-stroke" />
+                        <path d="M 95 93 A 3 3 0 0 0 92 96" vectorEffect="non-scaling-stroke" /></svg>
                     </svg>
                 )}
 
