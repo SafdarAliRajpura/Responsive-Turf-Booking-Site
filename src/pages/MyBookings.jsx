@@ -18,6 +18,21 @@ import Toast from '../components/ui/Toast';
 
 const dummyImage = 'https://images.unsplash.com/photo-1552667466-07770ae110d0?auto=format&fit=crop&q=80&w=800';
 
+// Map raw booking/registration statuses (some legacy rows are lowercase) to what the athlete should see.
+const STATUS_META = {
+    confirmed: { label: 'Confirmed', paid: true, color: 'bg-neon-green/20 text-neon-green border-neon-green/30' },
+    completed: { label: 'Completed', paid: true, color: 'bg-neon-green/20 text-neon-green border-neon-green/30' },
+    pending: { label: 'Awaiting payment', paid: false, color: 'bg-yellow-500/20 text-yellow-500 border-yellow-500/30' },
+    expired: { label: 'Payment not completed', paid: false, color: 'bg-slate-500/20 text-slate-400 border-slate-500/30' },
+    cancelled: { label: 'Cancelled', paid: false, color: 'bg-red-500/20 text-red-500 border-red-500/30' },
+    rejected: { label: 'Rejected', paid: false, color: 'bg-red-500/20 text-red-500 border-red-500/30' },
+    'refund pending': { label: 'Refund pending', paid: true, color: 'bg-orange-500/20 text-orange-400 border-orange-500/30' },
+    refunded: { label: 'Refunded', paid: false, color: 'bg-slate-500/20 text-slate-400 border-slate-500/30' }
+};
+const getStatusMeta = (status) =>
+    STATUS_META[String(status || '').toLowerCase()] || { label: status || 'Unknown', paid: false, color: 'bg-slate-500/20 text-slate-400 border-slate-500/30' };
+const isPlayable = (status) => ['confirmed', 'completed'].includes(String(status || '').toLowerCase());
+
 const ReceiptModal = ({ booking, onClose }) => {
     const ticketRef = useRef(null);
     const [isDownloading, setIsDownloading] = useState(false);
@@ -162,14 +177,8 @@ const ReceiptModal = ({ booking, onClose }) => {
 
 const BookingCard = ({ booking, onViewReceipt }) => {
     const navigate = useNavigate();
-    const statusColors = {
-        'Pending': 'bg-yellow-500/20 text-yellow-500 border-yellow-500/30',
-        'Upcoming': 'bg-neon-blue/20 text-neon-blue border-neon-blue/30',
-        'Confirmed': 'bg-neon-green/20 text-neon-green border-neon-green/30',
-        'Completed': 'bg-neon-green/20 text-neon-green border-neon-green/30',
-        'Cancelled': 'bg-red-500/20 text-red-500 border-red-500/30',
-        'Rejected': 'bg-red-500/20 text-red-500 border-red-500/30'
-    };
+    const meta = getStatusMeta(booking.status);
+    const playable = isPlayable(booking.status);
 
     return (
         <motion.div
@@ -187,8 +196,8 @@ const BookingCard = ({ booking, onViewReceipt }) => {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-slate-950 to-transparent" />
                     <div className="absolute top-4 left-4">
-                        <span className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border backdrop-blur-md ${statusColors[booking.status] || statusColors['Pending']}`}>
-                            {booking.status}
+                        <span className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border backdrop-blur-md ${meta.color}`}>
+                            {meta.label}
                         </span>
                     </div>
                 </div>
@@ -202,8 +211,8 @@ const BookingCard = ({ booking, onViewReceipt }) => {
                             </p>
                         </div>
                         <div className="text-right">
-                            <p className="text-xs text-slate-500 font-bold uppercase mb-1">Fee Paid</p>
-                            <span className="text-xl font-black italic text-neon-green flex items-center gap-1">
+                            <p className="text-xs text-slate-500 font-bold uppercase mb-1">{meta.paid ? 'Fee Paid' : 'Not charged'}</p>
+                            <span className={`text-xl font-black italic flex items-center gap-1 ${meta.paid ? 'text-neon-green' : 'text-slate-500 line-through'}`}>
                                 <IndianRupee size={16}/> {booking.price}
                             </span>
                         </div>
@@ -230,7 +239,14 @@ const BookingCard = ({ booking, onViewReceipt }) => {
                         </div>
                     </div>
 
-                    <div className="mt-6 flex flex-wrap justify-end gap-3">
+                    {!playable && (
+                        <p className="mt-6 text-[11px] font-bold text-slate-500 text-right">
+                            {String(booking.status).toLowerCase() === 'pending'
+                                ? 'Payment not finished. Book this slot again from the venue page to pay — unpaid holds are released after 15 minutes.'
+                                : 'This slot was not secured. You can book it again from the venue page.'}
+                        </p>
+                    )}
+                    {playable && <div className="mt-6 flex flex-wrap justify-end gap-3">
                         <button
                             onClick={() => navigate(`/tactics/${booking._id || booking.id}`)}
                             className="px-5 py-2 rounded-xl bg-neon-green/10 hover:bg-neon-green text-neon-green hover:text-black font-black text-[10px] uppercase tracking-widest transition-all border border-neon-green/30 flex items-center gap-1.5 shadow-[0_0_15px_rgba(57,255,20,0.15)] hover:scale-105 active:scale-95"
@@ -255,7 +271,7 @@ const BookingCard = ({ booking, onViewReceipt }) => {
                         >
                             View Ticket
                         </button>
-                    </div>
+                    </div>}
                 </div>
             </div>
         </motion.div>
@@ -286,7 +302,11 @@ const TournamentCard = ({ registration }) => {
                     </div>
                     <div className="text-right">
                         <p className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">Status</p>
-                        <p className="text-sm font-black text-neon-green uppercase italic">Enrolled</p>
+                        {(() => {
+                            const m = getStatusMeta(registration.status);
+                            const label = String(registration.status).toLowerCase() === 'confirmed' ? 'Enrolled' : m.label;
+                            return <p className={`text-sm font-black uppercase italic ${m.paid && label === 'Enrolled' ? 'text-neon-green' : 'text-yellow-500'}`}>{label}</p>;
+                        })()}
                     </div>
                 </div>
 

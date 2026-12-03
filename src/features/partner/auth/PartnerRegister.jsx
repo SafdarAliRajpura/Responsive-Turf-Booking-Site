@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 
 import registerBg from '../../../assets/images/auth/register-bg.jpg';
 import Toast from '../../../components/ui/Toast';
+import { API_BASE_URL } from '../../../config';
 
 export default function PartnerRegister() {
     const navigate = useNavigate();
@@ -48,7 +49,7 @@ export default function PartnerRegister() {
                     user_profile: `https://api.dicebear.com/7.x/micah/svg?seed=${selectedAvatarSeed}&backgroundColor=0f172a`
                 };
 
-                const response = await fetch('http://localhost:5000/api/auth/register', {
+                const response = await fetch(`${API_BASE_URL}/auth/register`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)

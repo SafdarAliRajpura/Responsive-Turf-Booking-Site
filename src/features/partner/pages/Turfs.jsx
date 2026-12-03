@@ -8,6 +8,7 @@ import Toast from '../../../components/ui/Toast';
 import turf1 from '../../../assets/images/home/football-night-new.jpg';
 import turf2 from '../../../assets/images/home/badminton.jpg';
 import turf3 from '../../../assets/images/home/cricket.jpg';
+import { API_BASE_URL } from '../../../config';
 
 const TurfCard = ({ turf, index, onToggleStatus, onEditInfo }) => (
     <motion.div
@@ -23,11 +24,13 @@ const TurfCard = ({ turf, index, onToggleStatus, onEditInfo }) => (
             <div className="absolute top-4 right-4 z-20">
                 <div className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide backdrop-blur-md border ${turf.status === 'Active'
                     ? 'bg-neon-green/20 text-neon-green border-neon-green/30'
+                    : turf.status === 'Pending'
+                    ? 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30'
                     : turf.status === 'Banned'
                     ? 'bg-slate-500/20 text-slate-300 border-slate-500/30'
                     : 'bg-red-500/20 text-red-500 border-red-500/30'
                     }`}>
-                    {turf.status}
+                    {turf.status === 'Pending' ? 'Awaiting approval' : turf.status === 'Banned' ? 'Suspended' : turf.status}
                 </div>
             </div>
         </div>
@@ -58,8 +61,8 @@ const TurfCard = ({ turf, index, onToggleStatus, onEditInfo }) => (
                     </button>
                     <button 
                         onClick={() => onToggleStatus(turf)}
-                        className={`p-2 rounded-lg transition-colors shadow-sm ${turf.status === 'Active' ? 'bg-emerald-500/20 text-emerald-500 hover:bg-emerald-500/30 shadow-emerald-500/20' : turf.status === 'Banned' ? 'bg-slate-800 text-slate-600 cursor-not-allowed' : 'bg-red-500/20 text-red-500 hover:bg-red-500/30 shadow-red-500/20'}`} 
-                        title="Toggle Status"
+                        className={`p-2 rounded-lg transition-colors shadow-sm ${turf.status === 'Active' ? 'bg-emerald-500/20 text-emerald-500 hover:bg-emerald-500/30 shadow-emerald-500/20' : (turf.status === 'Banned' || turf.status === 'Pending') ? 'bg-slate-800 text-slate-600 cursor-not-allowed' : 'bg-red-500/20 text-red-500 hover:bg-red-500/30 shadow-red-500/20'}`} 
+                        title={turf.status === 'Pending' ? 'Available once an admin approves this listing' : turf.status === 'Active' ? 'Close for bookings' : 'Open for bookings'}
                     >
                         <Power className="w-4 h-4" />
                     </button>
@@ -87,7 +90,7 @@ export default function Turfs() {
             const user = JSON.parse(localStorage.getItem('user'));
             const ownerId = user?.id || user?._id;
             
-            const res = await fetch(`http://localhost:5000/api/venues?owner=${ownerId}`);
+            const res = await fetch(`${API_BASE_URL}/venues?owner=${ownerId}`);
             const data = await res.json();
             if (data.success) {
                 // In a real app, you would filter by partner's owner ID here. 
@@ -140,9 +143,13 @@ export default function Turfs() {
             setToast({ message: "Super Admin has banned this turf. Cannot change status.", type: 'error' });
             return;
         }
+        if (turf.status === 'Pending') {
+            setToast({ message: "This turf is awaiting admin approval. You can open it once it's approved.", type: 'info' });
+            return;
+        }
         const newStatus = turf.status === 'Active' ? 'Closed' : 'Active';
         try {
-            const res = await fetch(`http://localhost:5000/api/venues/${turf.id}`, {
+            const res = await fetch(`${API_BASE_URL}/venues/${turf.id}`, {
                 method: 'PATCH',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -154,6 +161,8 @@ export default function Turfs() {
             if (data.success) {
                 setTurfs(prev => prev.map(t => t.id === turf.id ? { ...t, status: newStatus } : t));
                 setToast({ message: `Turf is now ${newStatus}`, type: 'success' });
+            } else {
+                setToast({ message: data.message || "Failed to update status", type: 'error' });
             }
         } catch(e) {
             setToast({ message: "Failed to update status", type: 'error' });
@@ -171,7 +180,7 @@ export default function Turfs() {
         }
         setSubmittingEdit(true);
         try {
-            const res = await fetch(`http://localhost:5000/api/venues/${editingTurf.id}`, {
+            const res = await fetch(`${API_BASE_URL}/venues/${editingTurf.id}`, {
                 method: 'PATCH',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -202,6 +211,8 @@ export default function Turfs() {
                 } : t));
                 setToast({ message: "Turf details updated", type: "success" });
                 setEditingTurf(null);
+            } else {
+                setToast({ message: data.message || "Update failed", type: "error" });
             }
         } catch(e) {
             setToast({ message: "Update failed", type: "error" });

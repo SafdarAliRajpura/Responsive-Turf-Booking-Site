@@ -16,6 +16,7 @@ export default function CoinTossModal({
     const [callingCaptain, setCallingCaptain] = useState('A'); // 'A' or 'B'
     const [isFlipping, setIsFlipping] = useState(false);
     const [tossResult, setTossResult] = useState(null); // 'HEADS' or 'TAILS'
+    const [flipTarget, setFlipTarget] = useState('HEADS'); // face the spinning coin lands on
     const [winner, setWinner] = useState(null); // 'A' or 'B'
     const [decision, setDecision] = useState('first_pick'); // 'first_pick' or 'second_pick'
 
@@ -32,6 +33,7 @@ export default function CoinTossModal({
 
         // 50/50 randomized outcome
         const outcome = Math.random() > 0.5 ? 'HEADS' : 'TAILS';
+        setFlipTarget(outcome);
 
         setTimeout(() => {
             setTossResult(outcome);
@@ -98,14 +100,14 @@ export default function CoinTossModal({
                     </h3>
 
                     {/* 3D Coin Animation Element */}
-                    <div className="my-8 flex justify-center perspective-[1000px]">
+                    <div className="my-8 flex justify-center perspective-1000">
                         <motion.div
                             animate={isFlipping ? {
-                                rotateY: [0, 1800 + (call === 'TAILS' ? 180 : 0)],
+                                rotateY: [0, 1800 + (flipTarget === 'TAILS' ? 180 : 0)],
                                 scale: [1, 1.25, 1],
                                 y: [0, -60, 0]
                             } : {
-                                rotateY: tossResult === 'TAILS' ? 180 : 0
+                                rotateY: tossResult ? 1800 + (tossResult === 'TAILS' ? 180 : 0) : 0
                             }}
                             transition={isFlipping ? {
                                 duration: 1.8,

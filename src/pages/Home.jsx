@@ -25,6 +25,7 @@ import Footer from '../components/common/Footer';
 
 import Header from '../components/common/Header';
 import apiClient from '../utils/apiClient';
+import { API_ORIGIN } from '../config';
 
 const avatars = [avatar1, avatar2, avatar3];
 
@@ -216,7 +217,7 @@ export default function Home() {
                                     stats.featuredVenue.image 
                                         ? (stats.featuredVenue.image.startsWith('data:') || stats.featuredVenue.image.startsWith('http') 
                                             ? stats.featuredVenue.image 
-                                            : `http://localhost:5000${stats.featuredVenue.image.startsWith('/') ? '' : '/'}${stats.featuredVenue.image}`)
+                                            : `${API_ORIGIN}${stats.featuredVenue.image.startsWith('/') ? '' : '/'}${stats.featuredVenue.image}`)
                                         : heroBgImg
                                 }
                                 alt={stats.featuredVenue.name}
@@ -262,7 +263,7 @@ export default function Home() {
                                                         src={
                                                             av && (av.startsWith('data:') || av.startsWith('http'))
                                                                 ? av
-                                                                : `http://localhost:5000${av?.startsWith('/') ? '' : '/'}${av || 'user-default.jpg'}`
+                                                                : `${API_ORIGIN}${av?.startsWith('/') ? '' : '/'}${av || 'user-default.jpg'}`
                                                         } 
                                                         alt="Player" 
                                                         className="w-full h-full object-cover" 
@@ -330,7 +331,7 @@ export default function Home() {
                                 className="group relative h-[450px] rounded-[2.5rem] overflow-hidden cursor-pointer border border-white/5 hover:border-neon-blue/40 transition-all shadow-2xl"
                             >
                                 <img 
-                                    src={cat.image?.startsWith('data') || cat.image?.startsWith('http') ? cat.image : (cat.image ? `http://localhost:5000${cat.image}` : [footballImg, cricketImg, badmintonImg][i % 3])} 
+                                    src={cat.image?.startsWith('data') || cat.image?.startsWith('http') ? cat.image : (cat.image ? `${API_ORIGIN}${cat.image}` : [footballImg, cricketImg, badmintonImg][i % 3])} 
                                     alt={cat.title} 
                                     className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" 
                                 />
@@ -455,7 +456,7 @@ export default function Home() {
                                                             review.userId?.user_profile 
                                                                 ? (review.userId.user_profile.startsWith('data:') || review.userId.user_profile.startsWith('http') 
                                                                     ? review.userId.user_profile 
-                                                                    : `http://localhost:5000${review.userId.user_profile}`)
+                                                                    : `${API_ORIGIN}${review.userId.user_profile}`)
                                                                 : userAvatarImg
                                                         } 
                                                         alt={review.user} 

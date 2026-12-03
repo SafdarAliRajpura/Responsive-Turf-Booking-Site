@@ -32,7 +32,10 @@ export default function Bookings() {
         }
     };
 
+    const [actionError, setActionError] = useState(null);
+
     const handleUpdateStatus = async (id, status) => {
+        setActionError(null);
         try {
             const res = await apiClient.patch(`/bookings/${id}`, { status });
             if (res.data.success) {
@@ -41,6 +44,7 @@ export default function Bookings() {
             }
         } catch (err) {
             console.error('Update Status Error:', err);
+            setActionError(err.response?.data?.message || 'Could not update the booking.');
         }
     };
 
@@ -120,7 +124,7 @@ export default function Bookings() {
                                 exit={{ opacity: 0, y: 10, scale: 0.95 }}
                                 className="absolute top-full left-0 right-0 mt-2 bg-slate-900 border border-white/10 rounded-2xl shadow-2xl z-50 overflow-hidden backdrop-blur-xl"
                             >
-                                {['All', 'Confirmed', 'Cancelled', 'Completed'].map((status) => (
+                                {['All', 'Confirmed', 'Pending', 'Completed', 'Cancelled', 'Expired', 'Refund Pending'].map((status) => (
                                     <button
                                         key={status}
                                         onClick={() => {
@@ -219,7 +223,7 @@ export default function Bookings() {
                                             b.status === 'Completed' ? 'bg-neon-blue shadow-[0_0_8px_rgba(0,243,255,0.5)]' :
                                             'bg-orange-400'
                                         }`} />
-                                        {b.status}
+                                        {b.status === 'Pending' ? 'Awaiting payment' : b.status}
                                     </span>
                                 </td>
                                 <td className="px-8 py-6 text-right">
@@ -307,6 +311,9 @@ export default function Bookings() {
                                         </div>
                                     </div>
 
+                                    {actionError && (
+                                        <p className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs font-bold text-red-300">{actionError}</p>
+                                    )}
                                     <div className="pt-6 border-t border-white/5">
                                         <div className="bg-white/5 border border-white/10 rounded-3xl p-6 text-center">
                                             <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Status Policy</p>

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search, MoreVertical, User, Ban, CheckCircle, Building2, XCircle, Clock } from 'lucide-react';
 import userAvatar from '../../../assets/images/common/user-avatar.jpg';
 import Toast from '../../../components/ui/Toast';
+import { API_BASE_URL } from '../../../config';
 
 export default function Users() {
     const [toast, setToast] = useState({ message: null, type: 'info' });
@@ -28,7 +29,7 @@ export default function Users() {
 
     const fetchUsers = async () => {
         try {
-            const response = await fetch('http://localhost:5000/api/users', {
+            const response = await fetch(`${API_BASE_URL}/users`, {
                 headers: {
                     'Authorization': `Bearer ${localStorage.getItem('token')}`
                 }
@@ -68,7 +69,7 @@ export default function Users() {
             const method = action === 'approve' ? 'PUT' : 'DELETE';
             const endpoint = action === 'approve' ? 'approve-partner' : 'reject-partner';
             
-            const response = await fetch(`http://localhost:5000/api/users/${userId}/${endpoint}`, {
+            const response = await fetch(`${API_BASE_URL}/users/${userId}/${endpoint}`, {
                 method: method,
                 headers: {
                     'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -91,7 +92,7 @@ export default function Users() {
 
     const toggleBanStatus = async (userId, currentStatus) => {
         try {
-            const response = await fetch(`http://localhost:5000/api/users/${userId}/ban`, {
+            const response = await fetch(`${API_BASE_URL}/users/${userId}/ban`, {
                 method: 'PUT',
                 headers: {
                     'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -164,7 +165,8 @@ export default function Users() {
                         />
                     </div>
                 </div>
-                <table className="w-full text-left">
+                <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] text-left">
                     <thead className="bg-slate-950/50 text-slate-600 uppercase text-[10px] font-black tracking-[0.2em]">
                         <tr>
                             <th className="px-8 py-5">User Details</th>
@@ -242,6 +244,7 @@ export default function Users() {
                         ))}
                     </tbody>
                 </table>
+                </div>
                 {users.filter(u => u.role === filter).length === 0 && (
                     <div className="text-center py-24 text-slate-700 font-black uppercase text-[10px] tracking-widest">Base is Currently Empty</div>
                 )}

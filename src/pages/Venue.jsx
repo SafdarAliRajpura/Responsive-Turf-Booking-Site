@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -43,6 +43,17 @@ const amenityMap = {
     'first_aid': { label: 'First Aid', icon: CheckCircle },
     'power_backup': { label: 'Power', icon: CheckCircle }
 };
+
+// Great-circle distance in km between two {lat, lng} points
+const distanceKm = (a, b) => {
+    const toRad = (d) => (d * Math.PI) / 180;
+    const dLat = toRad(b.lat - a.lat);
+    const dLng = toRad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 6371 * 2 * Math.asin(Math.sqrt(h));
+};
+
+const formatDistance = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`);
 
 const VenueCard = ({ venue, index, onBook }) => {
     const [currentImageIndex, setCurrentImageIndex] = useState(0);
@@ -114,12 +125,14 @@ const VenueCard = ({ venue, index, onBook }) => {
                     </div>
                 </div>
 
-                <div className="absolute top-4 left-4 z-20 flex flex-col items-start gap-2">
-                    <div className="bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 shadow-lg flex items-center gap-1.5">
-                        <Navigation className="w-3.5 h-3.5 text-neon-blue" />
-                        <span className="text-white font-mono text-xs font-bold">{venue.distance || "2.5 km"}</span>
+                {venue.distance && (
+                    <div className="absolute top-4 left-4 z-20 flex flex-col items-start gap-2">
+                        <div className="bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 shadow-lg flex items-center gap-1.5" title="Distance from your current location">
+                            <Navigation className="w-3.5 h-3.5 text-neon-blue" />
+                            <span className="text-white font-mono text-xs font-bold">{venue.distance}</span>
+                        </div>
                     </div>
-                </div>
+                )}
 
                 <div className="absolute bottom-4 left-4 z-20">
                     <div className="flex gap-2">
@@ -217,6 +230,28 @@ export default function Venue() {
     const [venues, setVenues] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
+    const [userPosition, setUserPosition] = useState(null);
+
+    // Show real distances only when the browser already shares location (no surprise permission prompt)
+    useEffect(() => {
+        if (!navigator.geolocation || !navigator.permissions?.query) return;
+        let cancelled = false;
+        navigator.permissions.query({ name: 'geolocation' }).then((status) => {
+            if (cancelled || status.state !== 'granted') return;
+            navigator.geolocation.getCurrentPosition(
+                (pos) => !cancelled && setUserPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+                () => {},
+                { maximumAge: 10 * 60 * 1000, timeout: 8000 }
+            );
+        }).catch(() => {});
+        return () => { cancelled = true; };
+    }, []);
+
+    const venuesWithDistance = useMemo(() => venues.map((v) => {
+        const c = v.coordinates;
+        const hasCoords = c && Number(c.lat) && Number(c.lng);
+        return { ...v, distance: userPosition && hasCoords ? formatDistance(distanceKm(userPosition, { lat: Number(c.lat), lng: Number(c.lng) })) : null };
+    }), [venues, userPosition]);
 
     // Sync selectedCategory and searchQuery when URL changes
     useEffect(() => {
@@ -242,10 +277,9 @@ export default function Venue() {
                     image: (v.images && v.images.length > 0) ? v.images[0] : (v.image || footballNight),
                     images: (v.images && v.images.length > 0) ? v.images : [v.image || footballNight, footballImg, cricketImg],
                     rating: v.rating || 4.5,
-                    distance: v.distance || "2.5 km",
                     location: v.location,
                     price: v.price,
-                    amenities: v.amenities && v.amenities.length > 0 ? v.amenities : ["parking"],
+                    amenities: Array.isArray(v.amenities) ? v.amenities : [],
                     owner: v.owner && typeof v.owner === 'object' ? {
                          name: `${v.owner.first_name || 'Arena'} ${v.owner.last_name || 'Partner'}`,
                          avatar: v.owner.user_profile
@@ -360,7 +394,7 @@ export default function Venue() {
                 ) : (
                     <>
                         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-                            {venues.map((venue, index) => (
+                            {venuesWithDistance.map((venue, index) => (
                                 <VenueCard
                                     key={venue.id}
                                     venue={venue}
