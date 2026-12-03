@@ -67,4 +67,37 @@
   .animate-marquee:hover {
     animation-play-state: paused;
   }
+
+  .animate-marquee-reverse {
+    animation: marquee 46s linear infinite reverse;
+  }
+
+  /* Page transitions: each page's <main> fades and rises in when the route changes. The header and
+     footer are identical on every page, so they stay put. `backwards` (not `both`) leaves no transform
+     behind once it ends, so fixed modals inside <main> are never offset. */
+  @keyframes page-in {
+    from { opacity: 0; translate: 0 10px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    main { animation: page-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  }
+
+  /* Why Choose Us tile animations (only run when motion is allowed, via Tailwind's motion-safe:) */
+  @keyframes slot-pick {
+    0%, 18% { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.08); color: rgb(148 163 184); }
+    24%, 70% { background: rgba(57, 255, 20, 0.18); border-color: rgba(57, 255, 20, 0.6); color: #fff; }
+    78%, 100% { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.08); color: rgb(148 163 184); }
+  }
+  @keyframes draw-line {
+    from { stroke-dashoffset: var(--dash, 300); }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes pulse-line {
+    0% { stroke-dashoffset: 300; }
+    60%, 100% { stroke-dashoffset: -300; }
+  }
+  @keyframes float-y {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
 }

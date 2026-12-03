@@ -5,8 +5,7 @@ import { TypeAnimation } from 'react-type-animation';
 import SplitText from '../components/common/SplitText';
 import {
     Trophy, Users,
-    MapPin, Star, ArrowRight,
-    Shield, Smartphone, Globe, Activity, Quote, Zap
+    MapPin, ArrowRight, Zap
 } from 'lucide-react';
 
 // Local Image Imports
@@ -18,16 +17,17 @@ import cubesPattern from '../assets/images/common/cubes.png';
 import avatar1 from '../assets/images/common/avatar-1.jpg';
 import avatar2 from '../assets/images/common/avatar-2.jpg';
 import avatar3 from '../assets/images/common/avatar-3.jpg';
-import userAvatarImg from '../assets/images/common/user-avatar.jpg';
 
 import Footer from '../components/common/Footer';
 
 import Header from '../components/common/Header';
 import apiClient from '../utils/apiClient';
-import { API_ORIGIN, assetUrl } from '../config';
+import { assetUrl } from '../config';
 import TiltCard from '../components/fx/TiltCard';
 import CountUp from '../components/fx/CountUp';
 import Lazy3D from '../components/fx/Lazy3D';
+import WhyChooseUs from '../features/home/WhyChooseUs';
+import AthletePulse from '../features/home/AthletePulse';
 
 const loadHeroScene = () => import('../features/home/HeroParticles');
 // Still version of the hero art for reduced motion or no WebGL (desktop only; phones keep the plain gradient)
@@ -308,148 +308,9 @@ export default function Home() {
                     </div>
                 </div>
 
-                {/* Why Choose Us Section */}
-                <div className="mb-24">
-                    <div className="text-center mb-16">
-                        <span className="text-neon-pink font-bold tracking-widest uppercase text-xs mb-4 block">The TurfX Advantage</span>
-                        <div className="flex justify-center flex-wrap gap-3 text-4xl md:text-5xl font-black text-white mb-6">
-                            <SplitText>WHY</SplitText>
-                            <span className="text-neon-green inline-flex"><SplitText>CHOOSE US?</SplitText></span>
-                        </div>
-                        <p className="text-slate-400 max-w-2xl mx-auto text-lg">We're not just a booking platform. We're your ecosystem for sports excellence.</p>
-                    </div>
+                <WhyChooseUs stats={stats} onBook={() => navigate('/venues')} />
 
-                    <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        {[
-                            {
-                                icon: Smartphone,
-                                title: "Instant Access",
-                                desc: `Book over ${stats.venues}+ verified arenas instantly with our zero-lag interface.`,
-                                bgClass: "bg-neon-blue/10",
-                                textClass: "text-neon-blue"
-                            },
-                            {
-                                icon: Shield,
-                                title: "Verified Arenas",
-                                desc: `Every single one of our ${stats.venues} venues is manually vetted for FIFA-grade standards.`,
-                                bgClass: "bg-neon-green/10",
-                                textClass: "text-neon-green"
-                            },
-                            {
-                                icon: Activity,
-                                title: "Live Pulse",
-                                desc: `Over ${stats.featuredVenueBookingCount} bookings handled this month with 99.9% uptime.`,
-                                bgClass: "bg-neon-pink/10",
-                                textClass: "text-neon-pink"
-                            },
-                            {
-                                icon: Globe,
-                                title: "Global Network",
-                                desc: `Join ${stats.users > 1000 ? (stats.users/1000).toFixed(1) + 'k' : stats.users}+ pros competing across the network today.`,
-                                bgClass: "bg-neon-yellow/10",
-                                textClass: "text-neon-yellow"
-                            }
-                        ].map((item, i) => (
-                            <motion.div
-                                key={i}
-                                initial={{ opacity: 0, y: 30 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                transition={{
-                                    opacity: { delay: i * 0.15, duration: 0.6, ease: "easeOut" },
-                                    y: { delay: i * 0.15, duration: 0.6, ease: "easeOut", type: "spring", stiffness: 100 }
-                                }}
-                                whileHover={{ y: -5, transition: { duration: 0.2 } }}
-                                className="bg-slate-900/40 backdrop-blur-sm border border-white/5 p-8 rounded-3xl hover:bg-slate-900/60 hover:border-white/10 transition-all group"
-                            >
-                                <div className={`w-14 h-14 rounded-2xl ${item.bgClass} flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300`}>
-                                    <item.icon className={`w-7 h-7 ${item.textClass}`} />
-                                </div>
-                                <h3 className="text-xl font-bold text-white mb-3 tracking-tight">{item.title}</h3>
-                                <p className="text-slate-400 text-sm leading-relaxed font-medium">{item.desc}</p>
-                            </motion.div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Testimonials Section */}
-                {eliteReviews.length > 0 && (
-                    <div className="mb-24 overflow-hidden -mx-6">
-                        <div className="flex flex-col md:flex-row items-end justify-between mb-12 gap-6 px-6">
-                            <div className="text-left">
-                                <span className="text-neon-blue font-bold tracking-[0.2em] uppercase text-xs mb-4 block">Voice of the Pulse</span>
-                                <div className="flex gap-3 text-4xl md:text-6xl font-black text-white italic truncate">
-                                    <SplitText>ATHLETE</SplitText>
-                                    <span className="text-neon-blue inline-flex"><SplitText>PULSE.</SplitText></span>
-                                </div>
-                            </div>
-                            <div className="flex flex-col items-start md:items-end gap-2">
-                                <p className="text-slate-500 text-sm max-w-sm text-left md:text-right font-medium">Real feedback from real players who dominate the arenas every day.</p>
-                            </div>
-                        </div>
-
-                        {/* Infinite Scroll Container */}
-                        <div className="relative group">
-                            <div className="flex gap-6 pr-6 w-max animate-marquee group-hover:[animation-play-state:paused]">
-                                {/* Double the items for seamless loop */}
-                                {[...eliteReviews, ...eliteReviews].map((review, i) => (
-                                    <div
-                                        key={`${review._id}-${i}`}
-                                        className="min-w-[350px] md:min-w-[400px] bg-slate-900/40 backdrop-blur-md border border-white/5 p-8 rounded-[2.5rem] relative hover:border-neon-blue/40 hover:bg-slate-900/60 transition-all duration-300 select-none group/item"
-                                    >
-                                        <Quote className="absolute top-6 right-8 w-12 h-12 text-white/5 group-hover/item:text-neon-blue/10 transition-colors" />
-                                        
-                                        <div className="flex items-center gap-4 mb-6">
-                                            <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-neon-blue to-purple-600 p-[2px]">
-                                                <div className="w-full h-full rounded-full bg-slate-950 flex items-center justify-center overflow-hidden border-2 border-slate-950">
-                                                    <img 
-                                                        src={
-                                                            review.userId?.user_profile 
-                                                                ? (review.userId.user_profile.startsWith('data:') || review.userId.user_profile.startsWith('http') 
-                                                                    ? review.userId.user_profile 
-                                                                    : `${API_ORIGIN}${review.userId.user_profile}`)
-                                                                : userAvatarImg
-                                                        } 
-                                                        alt={review.user} 
-                                                        className="w-full h-full object-cover" 
-                                                        onError={(e) => { e.target.onerror = null; e.target.src = userAvatarImg; }}
-                                                    />
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <h4 className="text-white font-bold leading-none mb-1">{review.user}</h4>
-                                                <div className="flex items-center gap-1">
-                                                    {[...Array(5)].map((_, idx) => (
-                                                        <Star key={idx} className={`w-3 h-3 ${idx < review.rating ? 'text-neon-yellow fill-current' : 'text-slate-700'}`} />
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <p className="text-slate-300 italic mb-8 relative z-10 line-clamp-3">"{review.comment}"</p>
-
-                                        <div className="pt-6 border-t border-white/5 flex items-center justify-between">
-                                            <div className="flex items-center gap-2">
-                                                <MapPin className="w-3 h-3 text-neon-pink" />
-                                                <span className="text-[10px] font-black uppercase text-slate-500 tracking-widest truncate max-w-[150px]">{review.venueId?.name || 'Top Arena'}</span>
-                                            </div>
-                                            <button 
-                                                onClick={() => review.venueId?._id && navigate(`/book/${review.venueId._id}`)}
-                                                className="text-[10px] font-black text-neon-blue uppercase tracking-tighter hover:text-white transition-colors"
-                                            >
-                                                View Arena
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                            
-                            {/* Gradient Fades for smoothness */}
-                            <div className="absolute inset-y-0 left-0 w-20 bg-gradient-to-r from-slate-950 to-transparent z-10 pointer-events-none" />
-                            <div className="absolute inset-y-0 right-0 w-20 bg-gradient-to-l from-slate-950 to-transparent z-10 pointer-events-none" />
-                        </div>
-                    </div>
-                )}
+                <AthletePulse reviews={eliteReviews} onVenue={(id) => navigate(`/book/${id}`)} />
 
                 {/* CTA Banne */}
                 <div className="relative rounded-[3rem] overflow-hidden bg-slate-900 border border-white/10 px-6 py-20 text-center">

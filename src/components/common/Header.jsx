@@ -8,6 +8,9 @@ import userAvatarImg from '../../assets/images/common/user-avatar.jpg';
 import NotificationDropdown from './NotificationDropdown';
 import apiClient from '../../utils/apiClient';
 
+
+// Where the active-page underline was last drawn, so the next page's header can slide it from there
+let lastNavBar = null;
 const Header = () => {
     const navigate = useNavigate();
     const location = useLocation();
@@ -63,6 +66,40 @@ const Header = () => {
     }, [location.pathname]);
 
     const isActive = (path) => location.pathname === path;
+
+    // Active-page underline. The header remounts with every page, so the bar starts where it was on the
+    // previous page (kept in lastNavBar) and slides to the new link.
+    const navRef = React.useRef(null);
+    const barRef = React.useRef(null);
+    React.useLayoutEffect(() => {
+        const nav = navRef.current;
+        const bar = barRef.current;
+        if (!nav || !bar) return undefined;
+        const place = (animate) => {
+            const active = nav.querySelector('[data-nav-active="true"]');
+            const n = nav.getBoundingClientRect();
+            const a = active?.getBoundingClientRect();
+            if (!a || !a.width) { bar.style.opacity = '0'; return; }
+            const to = { left: a.left - n.left, width: a.width };
+            const from = lastNavBar;
+            const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            bar.style.transition = 'none';
+            if (animate && from && !still && (from.left !== to.left || from.width !== to.width)) {
+                bar.style.transform = `translateX(${from.left}px)`;
+                bar.style.width = `${from.width}px`;
+                bar.getBoundingClientRect(); // commit the start position before animating
+                bar.style.transition = 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), width 420ms cubic-bezier(0.22, 1, 0.36, 1)';
+            }
+            bar.style.transform = `translateX(${to.left}px)`;
+            bar.style.width = `${to.width}px`;
+            bar.style.opacity = '1';
+            lastNavBar = to;
+        };
+        place(true);
+        const onResize = () => place(false);
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, [location.pathname]);
 
     return (
         <nav className="sticky top-0 z-50 backdrop-blur-xl bg-slate-950/70 border-b border-white/10 px-6 py-4">
@@ -136,9 +173,11 @@ const Header = () => {
                     )}
                 </div>
 
-                <div className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-400">
+                <div ref={navRef} className="relative hidden md:flex items-center gap-6 text-sm font-medium text-slate-400">
+                    <span ref={barRef} aria-hidden className="pointer-events-none absolute -bottom-2 left-0 h-0.5 w-0 rounded-full bg-neon-green shadow-[0_0_10px_rgba(57,255,20,0.7)] opacity-0" />
                     <button
                         onClick={() => navigate('/home')}
+                        data-nav-active={isActive('/home')}
                         className={`transition-colors ${isActive('/home') ? 'text-white text-shadow-neon' : 'hover:text-white'}`}
                         style={isActive('/home') ? { textShadow: '0 0 10px rgba(57, 255, 20, 0.5)' } : {}}
                     >
@@ -146,6 +185,7 @@ const Header = () => {
                     </button>
                     <button
                         onClick={() => navigate('/venues')}
+                        data-nav-active={isActive('/venues')}
                         className={`transition-colors ${isActive('/venues') ? 'text-white' : 'hover:text-white'}`}
                         style={isActive('/venues') ? { textShadow: '0 0 10px rgba(57, 255, 20, 0.5)' } : {}}
                     >
@@ -153,6 +193,7 @@ const Header = () => {
                     </button>
                     <button
                         onClick={() => navigate('/tournaments')}
+                        data-nav-active={isActive('/tournaments')}
                         className={`transition-colors ${isActive('/tournaments') ? 'text-white' : 'hover:text-white'}`}
                         style={isActive('/tournaments') ? { textShadow: '0 0 10px rgba(57, 255, 20, 0.5)' } : {}}
                     >
@@ -160,6 +201,7 @@ const Header = () => {
                     </button>
                     <button
                         onClick={() => navigate('/community')}
+                        data-nav-active={isActive('/community')}
                         className={`transition-colors ${isActive('/community') ? 'text-white' : 'hover:text-white'}`}
                         style={isActive('/community') ? { textShadow: '0 0 10px rgba(57, 255, 20, 0.5)' } : {}}
                     >
@@ -167,6 +209,7 @@ const Header = () => {
                     </button>
                     <button
                         onClick={() => navigate('/bookings')}
+                        data-nav-active={isActive('/bookings')}
                         className={`transition-colors ${isActive('/bookings') ? 'text-white' : 'hover:text-white'}`}
                         style={isActive('/bookings') ? { textShadow: '0 0 10px rgba(57, 255, 20, 0.5)' } : {}}
                     >
@@ -176,6 +219,7 @@ const Header = () => {
                     {/* Arena Pro Dropdown: Groups Playbook and ScoreHub */}
                     <div className="relative group/dropdown">
                         <button
+                            data-nav-active={isActive('/tactics') || isActive('/scorecards') || isActive('/draft')}
                             className={`transition-colors flex items-center gap-1.5 py-1 ${
                                 isActive('/tactics') || isActive('/scorecards') || isActive('/draft') ? 'text-white' : 'hover:text-white'
                             }`}
