@@ -1,70 +1,166 @@
-# Getting Started with Create React App
+<div align="center">
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+# ⚡ TurfX
 
-## Available Scripts
+**Book sports turfs, join tournaments and run your game, all in one place.**
 
-In the project directory, you can run:
+A responsive turf booking platform for athletes, venue partners and admins, built with React 19 and Tailwind CSS.
 
-### `npm start`
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/) [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/) [![Framer Motion](https://img.shields.io/badge/Framer_Motion-12-0055FF?style=for-the-badge&logo=framer&logoColor=white)](https://www.framer.com/motion/) [![Leaflet](https://img.shields.io/badge/Maps-Leaflet-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/) [![Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451?style=for-the-badge&logo=razorpay&logoColor=white)](https://razorpay.com/) [![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com/)
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+[Features](#-features) • [Screenshots](#-screenshots) • [Getting started](#-getting-started) • [Project structure](#-project-structure) • [Backend repo](https://github.com/SafdarAliRajpura/Mern-Backend)
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+<br/>
 
-### `npm test`
+<img src="docs/screenshots/venues.png" alt="TurfX venue discovery page" width="100%"/>
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+</div>
 
-### `npm run build`
+---
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## 📖 Overview
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+TurfX connects athletes with sports venues. Players find a turf, pick a court and time, pay securely with Razorpay and get a QR entry pass. Venue partners list turfs, manage bookings and track revenue, and admins keep the platform healthy. Beyond booking, the **Arena Pro** suite adds a tactics board, a match score ledger and a live captains' draft room for game day.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+> This is the web client. The REST API lives in **[Mern-Backend](https://github.com/SafdarAliRajpura/Mern-Backend)**.
 
-### `npm run eject`
+## ✨ Features
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+### 🏃 For athletes
+- **Discover venues** by sport, location or name, with ratings, amenities and maps with navigation
+- **Book in seconds**: pick a court, date and slot, see weekend and peak-hour pricing up front, and pay with Razorpay
+- **Live availability**: taken and past slots are blocked, and your slot is held for 15 minutes while you pay
+- **My Bookings** with downloadable PDF tickets and QR entry passes
+- **Tournaments**: browse events, register your squad and pay the entry fee online
+- **Community**: discussions, events and a leaderboard of top players
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+### 🎯 Arena Pro
+- **Tactical Playbook**: drag-and-drop formations for football and box cricket, with movement arrows, undo/redo and lineup cards
+- **Score Ledger**: record match scores for football, cricket and racket sports, track career stats and share match posters
+- **Draft Room**: a 3D coin toss, snake or alternate captain drafts with a turn clock, and one-click auto-balanced teams
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+### 🏢 For venue partners
+- Dashboard with revenue, occupancy and player analytics
+- Add turfs with multiple courts, operating slots, galleries, and weekend or peak pricing
+- Manage bookings, record offline bookings and **scan QR passes** at the gate
+- Host tournaments and view team rosters
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+### 🛡️ For admins
+- Approve new venue listings and partner applications
+- Monitor every booking, user and tournament across the platform
+- Suspend venues, ban users and answer contact inquiries
 
-## Learn More
+## 📸 Screenshots
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/draft-room.png" alt="Draft room"/><p align="center"><b>Draft Room</b>: coin toss and captains' draft</p></td>
+    <td width="50%"><img src="docs/screenshots/tactic-board.png" alt="Tactical playbook"/><p align="center"><b>Tactical Playbook</b>: plan formations</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/venues.png" alt="Venue discovery"/><p align="center"><b>Venues</b>: find your home turf</p></td>
+    <td width="50%"><img src="docs/screenshots/login.png" alt="Login"/><p align="center"><b>Sign in</b>: athletes, partners and admins</p></td>
+  </tr>
+</table>
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+## 🧰 Tech stack
 
-### Code Splitting
+| Category | Technologies |
+|---|---|
+| UI | React 19, React Router 7, Tailwind CSS 3, Lucide icons |
+| Motion | Framer Motion, CSS 3D transforms |
+| Data | Axios with a shared API client, React Context |
+| Maps | Leaflet / React Leaflet (OpenStreetMap) |
+| Charts | Recharts |
+| Payments | Razorpay Checkout |
+| Tickets and QR | qrcode.react, react-zxing (scanner), jsPDF, html2canvas |
+| Tooling | Create React App, PostCSS, Autoprefixer |
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+### Design patterns
 
-### Analyzing the Bundle Size
+The Arena Pro features use classic design patterns to keep the game logic modular:
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+| Pattern | Where |
+|---|---|
+| **Strategy + Factory** | Sport-specific scoring (`features/scorecard/patterns`), draft modes and formation presets |
+| **State** | Draft room flow: setup → coin toss → drafting → complete (`features/draft/patterns`) |
+| **Memento** | Undo/redo on the tactics board (`features/tactics/patterns`) |
 
-### Making a Progressive Web App
+## 🚀 Getting started
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+### Prerequisites
 
-### Advanced Configuration
+- **Node.js 18+** and npm
+- The **[TurfX API](https://github.com/SafdarAliRajpura/Mern-Backend)** running locally or deployed
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+### Installation
 
-### Deployment
+```bash
+git clone https://github.com/SafdarAliRajpura/Responsive-Turf-Booking-Site.git
+cd Responsive-Turf-Booking-Site
+npm install
+npm start            # http://localhost:3000
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+### Environment variables
 
-### `npm run build` fails to minify
+Create a `.env` file in the project root:
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+```env
+REACT_APP_API_URL=http://localhost:5000/api
+REACT_APP_RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxx
+```
+
+| Variable | Description |
+|---|---|
+| `REACT_APP_API_URL` | Base URL of the TurfX API, including `/api` (defaults to `http://localhost:5000/api`) |
+| `REACT_APP_RAZORPAY_KEY_ID` | Razorpay **key ID** (public). Never put the key secret in the frontend |
+
+### Scripts
+
+| Command | Description |
+|---|---|
+| `npm start` | Start the development server with hot reload |
+| `npm run build` | Create an optimised production build in `build/` |
+| `npm test` | Run tests in watch mode |
+
+## 📁 Project structure
+
+```
+src/
+├── assets/              # Images and static media
+├── components/
+│   ├── common/          # Header, footer, shared layout
+│   └── ui/              # Toasts and reusable UI pieces
+├── context/             # Notification context
+├── features/
+│   ├── admin/           # Admin dashboard, venues, users, bookings, inquiries
+│   ├── partner/         # Partner dashboard, turfs, bookings, QR scanner, analytics
+│   ├── auth/            # Login and registration
+│   ├── draft/           # Draft Room (State and Strategy patterns)
+│   ├── scorecard/       # Score Ledger (Strategy and Factory patterns)
+│   └── tactics/         # Tactical Playbook (Strategy and Memento patterns)
+├── pages/               # Home, venues, booking, tournaments, community, profile
+├── utils/               # API client, booking price helpers
+└── config.js            # API base URL configuration
+```
+
+## ☁️ Deployment
+
+The app is set up for **Vercel** (`vercel.json`):
+
+1. Import the repository into Vercel (framework preset: Create React App).
+2. Add `REACT_APP_API_URL` (your deployed API, ending in `/api`) and `REACT_APP_RAZORPAY_KEY_ID` under **Project settings → Environment variables**.
+3. Deploy. Every push to `main` triggers a new production build.
+
+## 🔗 Related
+
+- **[Mern-Backend](https://github.com/SafdarAliRajpura/Mern-Backend)**: the Express and MongoDB API behind TurfX
+
+---
+
+<div align="center">
+
+Built by **[Safdar Ali Rajpura](https://github.com/SafdarAliRajpura)**
+
+</div>
