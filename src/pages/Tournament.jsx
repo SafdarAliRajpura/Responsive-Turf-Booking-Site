@@ -1,408 +1,458 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import {
-    Trophy, Calendar, MapPin, ArrowRight,
-    Search, IndianRupee, Crown, Target
+    Trophy, Calendar, MapPin, ArrowRight, Search, Users, Clock, GitBranch, X, Flame, Ticket, Swords
 } from 'lucide-react';
 import { TypeAnimation } from 'react-type-animation';
 
-// Reusing existing images for visual consistency
-import footballNight from '../assets/images/home/football-night-new.jpg';
-import cricketImg from '../assets/images/home/cricket.jpg';
-import footballImg from '../assets/images/home/night-football.jpg';
-import badmintonImg from '../assets/images/home/badminton.jpg';
 import carbonFibrePattern from '../assets/images/common/carbon-fibre.png';
-
 import Header from '../components/common/Header';
 import Footer from '../components/common/Footer';
+import TiltCard from '../components/fx/TiltCard';
+import CountUp from '../components/fx/CountUp';
 import apiClient from '../utils/apiClient';
+import {
+    toTournament, isOpen, STATUS_STYLE, inr, formatDay, formatTime
+} from '../features/tournaments/tournamentUtils';
+import Countdown, { useNow, shortLeft } from '../features/tournaments/Countdown';
+import SlotsMeter from '../features/tournaments/SlotsMeter';
+import BracketPreview from '../features/tournaments/BracketPreview';
 
-const TournamentCard = ({ tournament, index, onRegister }) => (
-    <motion.div
-        layout
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: index * 0.15, duration: 0.6, ease: "easeOut" }}
-        className="group relative bg-slate-900/40 backdrop-blur-md border border-white/5 rounded-3xl overflow-hidden hover:border-neon-green/30 transition-all duration-300 flex flex-col h-full hover:shadow-[0_0_30px_rgba(57,255,20,0.1)]"
-    >
-        {/* Image & Status Overlay */}
-        <div className="relative h-56 overflow-hidden">
-            <div className="absolute inset-0 bg-slate-900/40 group-hover:bg-transparent transition-colors z-10" />
+const reveal = (index = 0) => ({
+    initial: { opacity: 0, y: 24 },
+    whileInView: { opacity: 1, y: 0 },
+    viewport: { once: true, margin: '0px 0px -40px 0px' },
+    transition: { duration: 0.5, delay: Math.min(index, 5) * 0.06, ease: 'easeOut' }
+});
 
-            {/* Status Badge */}
-            <div className={`absolute top-4 right-4 z-20 px-3 py-1 rounded-lg border backdrop-blur-md flex items-center gap-2 shadow-lg ${
-                tournament.status === 'Open' ? 'bg-neon-green/20 border-neon-green/50 text-neon-green' :
-                tournament.status === 'Filling Fast' ? 'bg-neon-yellow/20 border-neon-yellow/50 text-neon-yellow' :
-                tournament.status === 'Housefull' ? 'bg-red-500/20 border-red-500/50 text-red-500' :
-                tournament.status === 'Completed' ? 'bg-slate-800/80 border-white/10 text-slate-400' :
-                'bg-slate-800/80 border-white/10 text-slate-400'
-            }`}>
-                <span className={`w-2 h-2 rounded-full ${
-                    tournament.status === 'Open' ? 'bg-neon-green animate-pulse' :
-                    tournament.status === 'Filling Fast' ? 'bg-neon-yellow animate-bounce' :
-                    tournament.status === 'Housefull' ? 'bg-red-500' :
-                    'bg-slate-500'
-                }`} />
-                <span className="text-xs font-black uppercase tracking-wider">{tournament.status}</span>
+const StatusChip = ({ status, className = '' }) => {
+    const s = STATUS_STYLE[status] || STATUS_STYLE.Closed;
+    return (
+        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border backdrop-blur-md text-[10px] font-black uppercase tracking-wider ${s.chip} ${className}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
+            {status}
+        </span>
+    );
+};
+
+/** One line saying what happens next: registration closing, kick-off, or that it's over. */
+const NextUp = ({ t }) => {
+    const now = useNow(30000);
+    let icon = Clock, text, tone = 'text-slate-400';
+    if (t.status === 'Completed') {
+        text = `Played ${formatDay(t.kickoff)}`;
+        icon = Trophy;
+    } else if (isOpen(t) && t.deadline && t.deadline.getTime() > now) {
+        text = <>Registration closes in <b className="text-white tabular-nums">{shortLeft(t.deadline.getTime() - now)}</b></>;
+        tone = t.status === 'Filling Fast' ? 'text-neon-yellow' : 'text-slate-300';
+    } else if (t.kickoff && t.kickoff.getTime() > now) {
+        text = <>Kick-off in <b className="text-white tabular-nums">{shortLeft(t.kickoff.getTime() - now)}</b></>;
+        icon = Swords;
+    } else {
+        text = t.closedReason || 'Registration closed';
+    }
+    const Icon = icon;
+    return <p className={`flex items-center gap-2 text-xs font-bold ${tone}`}><Icon className="w-3.5 h-3.5 shrink-0" />{text}</p>;
+};
+
+const ctaLabel = (t) => ({
+    Housefull: 'Tournament full', Completed: 'Event ended', Closed: 'Registration closed'
+}[t.status]);
+
+const TournamentCard = ({ t, index, onRegister, onBracket }) => {
+    const closed = !isOpen(t);
+    return (
+        <motion.div {...reveal(index)} className="h-full">
+            <TiltCard max={5} scale={1.012} radius="1.75rem" className="h-full">
+                <article className={`group h-full flex flex-col rounded-[1.75rem] overflow-hidden border bg-slate-900/60 backdrop-blur-md transition-colors ${closed ? 'border-white/5' : 'border-white/10 hover:border-neon-green/30 hover:shadow-[0_0_30px_rgba(57,255,20,0.08)]'}`}>
+                    <div className="relative h-44 overflow-hidden">
+                        <img src={t.image} alt="" loading="lazy" className={`w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 ${t.status === 'Completed' ? 'grayscale opacity-60' : ''}`} />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent" />
+                        <StatusChip status={t.status} className="absolute top-4 right-4" />
+                        <span className="absolute top-4 left-4 px-2.5 py-1 rounded-lg bg-slate-950/70 border border-white/10 text-[10px] font-black uppercase tracking-wider text-neon-blue backdrop-blur-md">{t.category}</span>
+                        <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
+                            <div>
+                                <p className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">Prize pool</p>
+                                <p className="text-2xl font-black text-neon-yellow tabular-nums drop-shadow-[0_0_12px_rgba(250,204,21,0.35)]">{inr(t.prizePool)}</p>
+                            </div>
+                            <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/10 text-[10px] font-black text-white">{t.format}</span>
+                        </div>
+                    </div>
+
+                    <div className="p-5 flex flex-col gap-4 flex-1">
+                        <div>
+                            <h3 className="text-xl font-black text-white leading-tight line-clamp-2">{t.name}</h3>
+                            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
+                                <span className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-neon-blue" />{formatDay(t.kickoff)}{t.kickoff ? `, ${formatTime(t.kickoff)}` : ''}</span>
+                                <span className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-neon-pink" />{t.location}</span>
+                            </div>
+                        </div>
+
+                        <SlotsMeter registered={t.registered} total={t.totalSlots} status={t.status} />
+                        <NextUp t={t} />
+
+                        <div className="mt-auto pt-4 border-t border-white/5 flex items-center gap-2">
+                            <div className="mr-auto">
+                                <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Entry</p>
+                                <p className="text-sm font-black text-white">{t.entryFee ? inr(t.entryFee) : 'Free'}</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => onBracket(t)}
+                                aria-label={`Preview bracket for ${t.name}`}
+                                title="Bracket preview"
+                                className="p-3 rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white hover:border-white/30 transition-colors"
+                            >
+                                <GitBranch className="w-4 h-4" />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onRegister(t.id)}
+                                disabled={closed}
+                                className={`px-4 py-3 rounded-xl text-xs font-black uppercase tracking-widest flex items-center gap-2 transition-all ${closed
+                                    ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                    : 'bg-white text-black hover:bg-neon-green active:scale-[0.97]'}`}
+                            >
+                                {closed ? ctaLabel(t) : <>Register <ArrowRight className="w-4 h-4" /></>}
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            </TiltCard>
+        </motion.div>
+    );
+};
+
+const FeaturedBanner = ({ t, onRegister, onBracket }) => {
+    const now = useNow(60000);
+    const regOpen = isOpen(t) && t.deadline && t.deadline.getTime() > now;
+    const target = regOpen ? t.deadline : t.kickoff;
+    const upcoming = target && target.getTime() > now;
+
+    return (
+        <motion.section
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.2, ease: 'easeOut' }}
+            aria-label={`Featured event: ${t.name}`}
+            className="relative rounded-[2.5rem] border border-white/10 bg-slate-900/70 overflow-hidden shadow-2xl"
+        >
+            <div className="absolute -top-32 -right-32 w-96 h-96 bg-neon-yellow/10 rounded-full blur-[100px] pointer-events-none" />
+            <div className="grid lg:grid-cols-[1.15fr_1fr]">
+                <div className="relative min-h-[300px] lg:min-h-[460px]">
+                    <img src={t.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/50 to-slate-950/10 lg:bg-gradient-to-r lg:from-transparent lg:via-slate-950/20 lg:to-slate-900" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent" />
+                    <div className="absolute top-5 left-5 flex flex-wrap gap-2">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-neon-yellow text-black text-[10px] font-black uppercase tracking-widest"><Flame className="w-3 h-3" />Featured</span>
+                        <StatusChip status={t.status} />
+                    </div>
+                    <div className="absolute bottom-6 left-6 right-6">
+                        <p className="text-neon-blue text-[11px] font-black uppercase tracking-[0.25em] mb-2">{t.category} · {t.format}</p>
+                        <h2 className="text-3xl sm:text-5xl font-black italic uppercase leading-[0.95] tracking-tight text-white break-words">{t.name}</h2>
+                        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-300">
+                            <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4 text-neon-blue" />{formatDay(t.kickoff)}{t.kickoff ? `, ${formatTime(t.kickoff)}` : ''}</span>
+                            <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-neon-pink" />{t.location}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="relative p-6 sm:p-8 flex flex-col gap-6">
+                    <div>
+                        <p className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-500 mb-3">
+                            {!upcoming ? 'Status' : regOpen ? 'Registration closes in' : 'Kick-off in'}
+                        </p>
+                        {upcoming
+                            ? <Countdown target={target} accent={regOpen ? 'text-neon-yellow' : 'text-neon-blue'} />
+                            : <p className="text-lg font-black text-slate-300">{t.closedReason || 'This event has ended.'}</p>}
+                        {regOpen && <p className="mt-2 text-xs text-slate-500">Deadline {formatDay(t.deadline)}, {formatTime(t.deadline)}</p>}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3">
+                        {[['Prize pool', inr(t.prizePool), 'text-neon-yellow'], ['Entry', t.entryFee ? inr(t.entryFee) : 'Free', 'text-white'], ['Format', t.format, 'text-white']].map(([label, value, tone]) => (
+                            <div key={label} className="rounded-2xl bg-white/[0.04] border border-white/5 p-3">
+                                <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">{label}</p>
+                                <p className={`mt-1 text-base sm:text-lg font-black tabular-nums truncate ${tone}`}>{value}</p>
+                            </div>
+                        ))}
+                    </div>
+
+                    <SlotsMeter registered={t.registered} total={t.totalSlots} status={t.status} size="lg" />
+
+                    <div className="mt-auto flex flex-col sm:flex-row gap-3">
+                        <button
+                            type="button"
+                            onClick={() => onRegister(t.id)}
+                            disabled={!isOpen(t)}
+                            className={`flex-1 py-4 rounded-2xl font-black uppercase tracking-widest text-sm flex items-center justify-center gap-2 transition-all ${isOpen(t)
+                                ? 'bg-neon-yellow text-black hover:shadow-[0_0_30px_rgba(250,204,21,0.4)] active:scale-[0.98]'
+                                : 'bg-slate-800 text-slate-500 cursor-not-allowed'}`}
+                        >
+                            {isOpen(t) ? <>Register your squad <ArrowRight className="w-4 h-4" /></> : ctaLabel(t)}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => onBracket(t)}
+                            className="sm:hidden py-4 rounded-2xl border border-white/10 bg-white/5 text-white font-black uppercase tracking-widest text-xs flex items-center justify-center gap-2"
+                        >
+                            <GitBranch className="w-4 h-4" /> Bracket preview
+                        </button>
+                    </div>
+                </div>
             </div>
+        </motion.section>
+    );
+};
 
-            <img
-                src={tournament.image}
-                alt={tournament.name}
-                className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700"
-            />
+const BracketModal = ({ t, onClose, onRegister }) => {
+    const closeRef = useRef(null);
+    useEffect(() => {
+        const prev = document.activeElement;
+        closeRef.current?.focus();
+        const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+        window.addEventListener('keydown', onKey);
+        const overflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            document.body.style.overflow = overflow;
+            prev?.focus?.();
+        };
+    }, [onClose]);
 
-            {/* Category Tag */}
-            <div className="absolute bottom-4 left-4 z-20">
-                <span className="px-3 py-1 bg-neon-blue/20 backdrop-blur-md border border-neon-blue/30 text-neon-blue text-[10px] font-bold uppercase tracking-wider rounded-md shadow-lg flex items-center gap-1">
-                    {tournament.category === 'Football' && <Target className="w-3 h-3" />}
-                    {tournament.category === 'Cricket' && <Crown className="w-3 h-3" />}
-                    {tournament.category}
-                </span>
-            </div>
+    return (
+        <motion.div
+            className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-6"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        >
+            <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm" onClick={onClose} />
+            <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="bracket-title"
+                initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
+                transition={{ duration: 0.25, ease: 'easeOut' }}
+                className="relative w-full sm:max-w-4xl max-h-[90vh] overflow-y-auto rounded-t-[2rem] sm:rounded-[2rem] bg-slate-900 border border-white/10 p-5 sm:p-8 shadow-2xl"
+            >
+                <div className="flex items-start justify-between gap-4 mb-6">
+                    <div className="min-w-0">
+                        <p className="text-[10px] font-black uppercase tracking-[0.25em] text-neon-green mb-1">Bracket preview</p>
+                        <h2 id="bracket-title" className="text-2xl font-black text-white truncate">{t.name}</h2>
+                        <p className="text-xs text-slate-400 mt-1">{t.category} · {t.format} · {formatDay(t.kickoff)}</p>
+                    </div>
+                    <button ref={closeRef} type="button" onClick={onClose} aria-label="Close bracket preview" className="p-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white">
+                        <X className="w-5 h-5" />
+                    </button>
+                </div>
+                <div className="mb-6"><SlotsMeter registered={t.registered} total={t.totalSlots} status={t.status} /></div>
+                <BracketPreview total={t.totalSlots} registered={t.registered} prizePool={t.prizePool} />
+                {isOpen(t) && (
+                    <button type="button" onClick={() => onRegister(t.id)} className="mt-6 w-full py-4 rounded-2xl bg-white text-black font-black uppercase tracking-widest text-sm hover:bg-neon-green transition-colors flex items-center justify-center gap-2">
+                        Claim a slot <ArrowRight className="w-4 h-4" />
+                    </button>
+                )}
+            </motion.div>
+        </motion.div>
+    );
+};
+
+const Skeleton = ({ className = '' }) => <div className={`animate-pulse rounded-xl bg-white/[0.06] ${className}`} />;
+const CardSkeleton = () => (
+    <div className="rounded-[1.75rem] overflow-hidden border border-white/5 bg-slate-900/40">
+        <Skeleton className="h-44 rounded-none" />
+        <div className="p-5 space-y-4">
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-3 w-1/2" />
+            <Skeleton className="h-2 w-full" />
+            <div className="flex justify-between pt-4"><Skeleton className="h-8 w-16" /><Skeleton className="h-10 w-28" /></div>
         </div>
-
-        {/* Content */}
-        <div className="p-6 flex flex-col flex-grow relative">
-            {/* Prize Pool Highlight */}
-            <div className="absolute -top-6 right-6 z-20">
-                <div className="bg-slate-950 border border-white/10 p-3 rounded-2xl shadow-xl flex flex-col items-center min-w-[100px] group-hover:-translate-y-2 transition-transform duration-300">
-                    <span className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Prize Pool</span>
-                    <div className="flex items-center text-neon-yellow font-black text-xl">
-                        <IndianRupee className="w-4 h-4" />
-                        {tournament.prizePool}
-                    </div>
-                </div>
-            </div>
-
-            <div className="mb-6 mt-2 pr-28">
-                <h3 className="text-2xl font-black text-white mb-2 leading-tight group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-white group-hover:to-neon-green transition-all">
-                    {tournament.name}
-                </h3>
-                <div className="flex flex-col gap-2 text-sm text-slate-400">
-                    <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4 text-neon-blue" />
-                        <span>{tournament.date}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <MapPin className="w-4 h-4 text-neon-pink" />
-                        <span>{tournament.location}</span>
-                    </div>
-                </div>
-            </div>
-
-            {/* Details Grid */}
-            <div className="grid grid-cols-2 gap-3 mb-6">
-                <div className="bg-white/5 rounded-xl p-3 border border-white/5 flex flex-col items-center justify-center text-center">
-                    <span className="text-slate-500 text-[10px] uppercase font-bold">Format</span>
-                    <span className="text-white font-bold text-sm">{tournament.format}</span>
-                </div>
-                <div className="bg-white/5 rounded-xl p-3 border border-white/5 flex flex-col items-center justify-center text-center">
-                    <span className="text-slate-500 text-[10px] uppercase font-bold">Entry Fee</span>
-                    <span className="text-white font-bold text-sm flex items-center">
-                        <IndianRupee className="w-3 h-3 text-slate-400 mr-0.5" />
-                        {tournament.entryFee}
-                    </span>
-                </div>
-            </div>
-
-            <div className="mt-auto">
-                <button
-                    onClick={() => onRegister(tournament.id)}
-                    disabled={['Housefull', 'Completed', 'Closed'].includes(tournament.status)}
-                    className={`w-full py-4 font-black uppercase tracking-widest rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 group/btn ${
-                        ['Housefull', 'Completed', 'Closed'].includes(tournament.status)
-                        ? 'bg-slate-800 text-slate-500 cursor-not-allowed grayscale' 
-                        : 'bg-white text-black hover:bg-neon-green hover:shadow-neon-green/20 hover:scale-[1.02] active:scale-[0.98]'
-                    }`}
-                >
-                    {tournament.status === 'Housefull' ? 'Tournament Full' : 
-                     tournament.status === 'Completed' ? 'Event Ended' :
-                     tournament.status === 'Closed' ? 'Registration Closed' : 
-                     <>Register Team <ArrowRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" /></>}
-                </button>
-                <p className="text-center text-slate-500 text-xs mt-3">
-                    {tournament.closedReason || `${tournament.slotsLeft} spots remaining`}
-                </p>
-            </div>
-        </div>
-    </motion.div>
+    </div>
 );
 
-const FilterButton = ({ label, active, onClick }) => (
-    <button
-        onClick={onClick}
-        className={`px-5 py-2.5 rounded-xl text-sm font-bold tracking-wide transition-all border flex items-center gap-2 ${active
-            ? 'bg-neon-green text-black border-neon-green shadow-[0_0_15px_rgba(57,255,20,0.3)] transform scale-105'
-            : 'bg-slate-900/50 text-slate-400 border-white/5 hover:border-white/20 hover:text-white hover:bg-slate-800 focus:outline-none'
-            }`}
-    >
-        {label === 'Live' && <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />}
-        {label}
-    </button>
-);
+const VIEWS = ['All', 'Open', 'Ended'];
+// Open first (closing soonest), then full/closed upcoming events, then past events (latest first)
+const rank = (t) => (isOpen(t) ? 0 : t.status === 'Completed' ? 2 : 1);
+const byRelevance = (a, b) => rank(a) - rank(b)
+    || (rank(a) === 2 ? (b.kickoff || 0) - (a.kickoff || 0) : (a.deadline || Infinity) - (b.deadline || Infinity));
 
 export default function Tournament() {
     const navigate = useNavigate();
-    const [selectedCategory, setSelectedCategory] = useState('All');
-    const [searchQuery, setSearchQuery] = useState('');
+    const reduceMotion = useReducedMotion();
     const [tournaments, setTournaments] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [stats, setStats] = useState({ totalPrizes: 0, activeTeams: 0 });
-    const [featured, setFeatured] = useState(null);
-
-    const fetchTournaments = async () => {
-        try {
-            const res = await apiClient.get('/tournaments');
-            if (res.data.success) {
-                const rawData = res.data.data;
-                
-                // Calculate Hero Metrics
-                const prizes = rawData.reduce((acc, curr) => acc + (curr.prizePool || 0), 0);
-                const teams = rawData.reduce((acc, curr) => acc + (curr.registeredTeams || 0), 0);
-                setStats({ totalPrizes: prizes, activeTeams: teams });
-
-                // Map Tournaments with Dynamic Logic
-                const mapped = rawData.map(t => {
-                    // The API computes registration state (date, deadline, capacity); fall back for older responses
-                    const slotsLeft = t.slotsLeft ?? Math.max(0, parseInt(t.totalSlots || 0) - parseInt(t.registeredTeams || 0));
-                    const status = t.computedStatus || t.status;
-                    let displayStatus;
-                    if (status === 'Completed') displayStatus = 'Completed';
-                    else if (slotsLeft === 0) displayStatus = 'Housefull';
-                    else if (t.isRegistrationOpen === false) displayStatus = 'Closed';
-                    else if (slotsLeft < 5) displayStatus = 'Filling Fast';
-                    else displayStatus = 'Open';
-
-                    return {
-                        id: t._id,
-                        name: t.name,
-                        category: t.category,
-                        image: t.image || (t.category === 'Cricket' ? cricketImg : (t.category === 'Badminton' ? badmintonImg : footballImg)),
-                        status: displayStatus,
-                        date: t.date,
-                        location: t.location,
-                        prizePool: t.prizePool,
-                        entryFee: t.entryFee,
-                        format: t.teamSize ? `${t.teamSize}v${t.teamSize}` : (t.format || 'Open'),
-                        slotsLeft: slotsLeft,
-                        closedReason: t.closedReason || null
-                    };
-                });
-                
-                setTournaments(mapped);
-                
-                // Smarter Featured Logic: Most prize money among "Open" events
-                const openEvents = mapped.filter(t => t.status === 'Open' || t.status === 'Filling Fast');
-                if (openEvents.length > 0) {
-                    setFeatured(openEvents.sort((a, b) => b.prizePool - a.prizePool)[0]);
-                } else if (mapped.length > 0) {
-                    setFeatured(mapped[0]);
-                }
-            }
-        } catch (err) {
-            console.error("Error fetching tournaments:", err);
-        } finally {
-            setLoading(false);
-        }
-    };
+    const [category, setCategory] = useState('All');
+    const [view, setView] = useState('All');
+    const [query, setQuery] = useState('');
+    const [bracketFor, setBracketFor] = useState(null);
 
     useEffect(() => {
-        fetchTournaments();
+        apiClient.get('/tournaments')
+            .then((res) => { if (res.data.success) setTournaments(res.data.data.map(toTournament).sort(byRelevance)); })
+            .catch((err) => console.error('Error fetching tournaments:', err))
+            .finally(() => setLoading(false));
     }, []);
 
-    const filteredTournaments = tournaments.filter(t => {
-        const matchesCategory = selectedCategory === 'All' || t.category === selectedCategory;
-        const matchesSearch = t.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                             t.location.toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesCategory && matchesSearch;
-    });
+    const featured = useMemo(() => {
+        const open = tournaments.filter(isOpen);
+        if (!open.length) return tournaments.find((t) => t.status !== 'Completed') || tournaments[0] || null;
+        return [...open].sort((a, b) => b.prizePool - a.prizePool || (a.deadline || 0) - (b.deadline || 0))[0];
+    }, [tournaments]);
+
+    const stats = useMemo(() => ({
+        prize: tournaments.filter((t) => t.status !== 'Completed').reduce((sum, t) => sum + t.prizePool, 0),
+        squads: tournaments.reduce((sum, t) => sum + t.registered, 0),
+        open: tournaments.filter(isOpen).length
+    }), [tournaments]);
+
+    const categories = useMemo(() => ['All', ...new Set(['Football', 'Cricket', 'Badminton', ...tournaments.map((t) => t.category)].filter(Boolean))], [tournaments]);
+
+    const counts = useMemo(() => ({
+        All: tournaments.length,
+        Open: tournaments.filter(isOpen).length,
+        Ended: tournaments.filter((t) => t.status === 'Completed').length
+    }), [tournaments]);
+
+    const q = query.trim().toLowerCase();
+    const visible = tournaments.filter((t) =>
+        (category === 'All' || t.category === category)
+        && (view === 'All' || (view === 'Open' ? isOpen(t) : t.status === 'Completed'))
+        && (!q || t.name.toLowerCase().includes(q) || (t.location || '').toLowerCase().includes(q)));
+
+    const register = (id) => navigate(`/tournaments/${id}/register`);
+    const closeBracket = useCallback(() => setBracketFor(null), []);
 
     return (
-        <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-neon-green selection:text-black overflow-x-hidden flex flex-col">
-
-            {/* Background Ambience */}
+        <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-neon-green selection:text-black overflow-x-clip flex flex-col">
             <div className="fixed inset-0 pointer-events-none">
-                <div className="absolute top-0 right-1/2 w-[1000px] h-[1000px] bg-neon-blue/5 rounded-full blur-[150px] animate-pulse-slow my-auto" />
-                <div className="absolute bottom-0 left-0 w-[800px] h-[800px] bg-neon-pink/5 rounded-full blur-[120px] animate-pulse-slow" style={{ animationDelay: '1s' }} />
+                <div className="absolute -top-40 right-0 w-[700px] h-[700px] bg-neon-yellow/[0.06] rounded-full blur-[150px]" />
+                <div className="absolute bottom-0 left-0 w-[700px] h-[700px] bg-neon-pink/5 rounded-full blur-[130px]" />
                 <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: `url(${carbonFibrePattern})` }} />
             </div>
 
             <Header />
 
-            <main className="relative z-10 max-w-7xl mx-auto px-6 py-12 flex-grow w-full">
-
-                {/* Hero Section */}
-                <div className="flex flex-col lg:flex-row items-center justify-between gap-16 mb-20">
-                    {/* Left Content */}
-                    <div className="w-full lg:w-1/2 relative z-10">
-                        <motion.div
-                            initial={{ opacity: 0, x: -30 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ duration: 0.8, ease: "easeOut" }}
-                            className="flex items-center gap-3 mb-6"
-                        >
-                            <span className="p-2 bg-neon-yellow/10 rounded-lg border border-neon-yellow/20 text-neon-yellow animate-pulse">
-                                <Trophy className="w-6 h-6" />
-                            </span>
-                            <span className="text-neon-yellow font-bold tracking-[0.2em] uppercase text-sm">Compete & Conquer</span>
-                        </motion.div>
-
-                        <motion.h1
-                            initial={{ opacity: 0, y: 30 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.2, duration: 0.8, ease: "easeOut" }}
-                            className="text-6xl md:text-8xl font-black italic uppercase leading-[0.9] mb-8 tracking-tighter"
-                        >
-                            GLORY <br />
-                            <span className="inline-block min-w-[400px] text-transparent bg-clip-text bg-gradient-to-r from-neon-yellow via-orange-500 to-red-600 drop-shadow-[0_0_15px_rgba(255,165,0,0.5)]">
-                                <TypeAnimation
-                                    sequence={[
-                                        'AWAITS.',
-                                        2000,
-                                        'CALLS.',
-                                        2000,
-                                        'IS HERE.',
-                                        2000
-                                    ]}
-                                    wrapper="span"
-                                    speed={50}
-                                    repeat={Infinity}
-                                    cursor={false}
-                                />
+            <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-12 flex-grow w-full">
+                {/* Hero */}
+                <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-10">
+                    <div>
+                        <motion.p initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.6 }} className="flex items-center gap-3 mb-4">
+                            <span className="p-2 bg-neon-yellow/10 rounded-lg border border-neon-yellow/20 text-neon-yellow"><Trophy className="w-5 h-5" /></span>
+                            <span className="text-neon-yellow font-bold tracking-[0.2em] uppercase text-xs sm:text-sm">Compete &amp; conquer</span>
+                        </motion.p>
+                        <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.6 }} className="text-5xl sm:text-7xl font-black italic uppercase leading-[0.9] tracking-tighter">
+                            Glory{' '}
+                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-neon-yellow via-orange-500 to-red-600">
+                                {reduceMotion ? 'awaits.' : <TypeAnimation sequence={['AWAITS.', 2200, 'CALLS.', 2200, 'IS HERE.', 2200]} wrapper="span" speed={50} repeat={Infinity} cursor={false} />}
                             </span>
                         </motion.h1>
-
-                        <motion.p
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.4, duration: 0.8, ease: "easeOut" }}
-                            className="text-slate-400 text-xl max-w-lg leading-relaxed mb-10 border-l-4 border-neon-yellow/30 pl-6"
-                        >
-                            Join the city's fiercest tournaments. Prove your skills, climb the leaderboard, and take home the grand prize.
-                        </motion.p>
-
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.9 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            transition={{ delay: 0.6, duration: 0.8, ease: "easeOut" }}
-                            className="flex gap-8 items-center"
-                        >
-                            <div>
-                                <p className="text-4xl font-black text-white flex items-baseline">
-                                    ₹{(stats.totalPrizes / 1000).toFixed(0)}K<span className="text-lg text-neon-green ml-1">+</span>
-                                </p>
-                                <p className="text-xs text-slate-500 font-bold uppercase tracking-wider mt-1">Prizes Won</p>
-                            </div>
-                            <div className="h-10 w-px bg-white/10" />
-                            <div>
-                                <p className="text-4xl font-black text-white flex items-baseline">
-                                    {stats.activeTeams}<span className="text-lg text-neon-blue ml-1">+</span>
-                                </p>
-                                <p className="text-xs text-slate-500 font-bold uppercase tracking-wider mt-1">Active Squads</p>
-                            </div>
-                        </motion.div>
+                        <p className="mt-4 text-slate-400 max-w-lg">Enter the city's fiercest tournaments, build your squad and fight for the prize pool.</p>
                     </div>
 
-                    {/* Right Hero Card Feature */}
-                    <motion.div
-                        initial={{ opacity: 0, x: 50, rotate: -2 }}
-                        animate={{ opacity: 1, x: 0, rotate: 0 }}
-                        transition={{ duration: 1.2, delay: 0.4, ease: "easeOut" }}
-                        className="w-full lg:w-1/2 relative"
-                    >
-                        {/* Decorative Blob Behind */}
-                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-gradient-to-tr from-neon-yellow/20 to-neon-orange/20 blur-[80px] rounded-full pointer-events-none" />
-
-                        {featured ? (
-                            <div className="relative z-10 bg-slate-900 border border-white/10 rounded-[2.5rem] p-4 shadow-2xl transition-all duration-500 group cursor-pointer" onClick={() => navigate(`/tournaments/${featured.id}/register`)}>
-                                <div className="relative rounded-[2rem] overflow-hidden aspect-[4/3]">
-                                    <img src={featured.image} alt="Featured" className="w-full h-full object-cover scale-110 group-hover:scale-100 transition-transform duration-700" />
-                                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent" />
-
-                                    <div className="absolute top-6 right-6 bg-white/10 backdrop-blur-md border border-white/20 px-4 py-2 rounded-xl flex items-center gap-2">
-                                        <span className={`w-2 h-2 rounded-full animate-pulse ${featured.status === 'Open' ? 'bg-neon-green' : 'bg-neon-yellow'}`} />
-                                        <span className="text-white font-bold text-xs uppercase tracking-wider">{featured.status}</span>
-                                    </div>
-
-                                    <div className="absolute bottom-6 left-6 right-6">
-                                        <p className="text-neon-yellow font-bold uppercase tracking-widest text-xs mb-2">Featured Event</p>
-                                        <h3 className="text-3xl font-black text-white italic uppercase leading-none mb-2">{featured.name}</h3>
-                                        <div className="flex items-center gap-4 text-sm text-slate-300">
-                                            <span className="flex items-center gap-1"><MapPin className="w-4 h-4" /> {featured.location}</span>
-                                            <span className="flex items-center gap-1"><IndianRupee className="w-4 h-4" /> {featured.prizePool} Prize</span>
-                                        </div>
-                                    </div>
-                                </div>
+                    <div className="grid grid-cols-3 gap-3 sm:gap-4 lg:min-w-[460px]">
+                        {[
+                            ['Prize money up for grabs', stats.prize, (n) => inr(n), 'text-neon-yellow', Ticket],
+                            ['Squads registered', stats.squads, (n) => n.toLocaleString('en-IN'), 'text-neon-blue', Users],
+                            ['Open for entry', stats.open, (n) => String(n), 'text-neon-green', Flame]
+                        ].map(([label, value, format, tone, Icon]) => (
+                            <div key={label} className="rounded-2xl border border-white/10 bg-slate-900/60 p-3 sm:p-4">
+                                <Icon className={`w-4 h-4 mb-2 ${tone}`} />
+                                <p className={`text-lg sm:text-2xl font-black tabular-nums ${tone}`}>{loading ? '–' : <CountUp value={value} format={format} />}</p>
+                                <p className="mt-1 text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-slate-500 leading-tight">{label}</p>
                             </div>
-                        ) : (
-                            <div className="relative z-10 bg-slate-900/50 border border-dashed border-white/10 rounded-[2.5rem] p-4 h-[400px] flex items-center justify-center">
-                                <div className="text-center">
-                                    <Trophy className="w-12 h-12 text-slate-800 mx-auto mb-4 opacity-20" />
-                                    <p className="text-slate-600 font-bold uppercase tracking-widest text-xs">Scanning for Featured Glory...</p>
-                                </div>
-                            </div>
-                        )}
-                    </motion.div>
+                        ))}
+                    </div>
                 </div>
 
-                {/* Filters */}
-                <div className="flex flex-col md:flex-row items-center justify-between gap-6 mb-12">
-                    <div className="relative group w-full md:w-96">
-                        <div className="absolute -inset-0.5 bg-gradient-to-r from-neon-yellow to-neon-pink rounded-2xl opacity-30 group-hover:opacity-100 transition duration-500 blur" />
-                        <div className="relative flex items-center bg-slate-900 rounded-2xl p-2 border border-white/10 shadow-xl">
-                            <Search className="w-5 h-5 text-slate-400 ml-3" />
-                            <input
-                                type="text"
-                                placeholder="Search events..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="bg-transparent border-none text-white placeholder-slate-500 focus:outline-none focus:ring-0 w-full px-4 py-3 font-medium text-lg"
-                            />
+                {/* Featured event */}
+                {loading ? (
+                    <Skeleton className="h-[460px] rounded-[2.5rem] mb-8" />
+                ) : featured ? (
+                    <FeaturedBanner t={featured} onRegister={register} onBracket={setBracketFor} />
+                ) : null}
+
+                {/* Bracket preview for the featured event (desktop; phones open it in a sheet) */}
+                {!loading && featured && (
+                    <motion.section {...reveal()} className="hidden sm:block mt-6 rounded-[2rem] border border-white/10 bg-slate-900/50 p-6 sm:p-8" aria-labelledby="road-title">
+                        <div className="flex items-end justify-between gap-4 mb-6">
+                            <div>
+                                <p className="text-[10px] font-black uppercase tracking-[0.25em] text-neon-green mb-1">Bracket preview</p>
+                                <h2 id="road-title" className="text-2xl font-black italic uppercase">Road to the final</h2>
+                            </div>
+                            <p className="text-xs text-slate-500 text-right">{featured.name} · {featured.totalSlots} squads</p>
                         </div>
+                        <BracketPreview total={featured.totalSlots} registered={featured.registered} prizePool={featured.prizePool} />
+                    </motion.section>
+                )}
+
+                {/* Filters */}
+                <div className="mt-14 mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="flex items-center gap-1 p-1 rounded-2xl bg-slate-900/70 border border-white/10 w-full sm:w-auto" role="tablist" aria-label="Filter by status">
+                        {VIEWS.map((v) => (
+                            <button
+                                key={v}
+                                type="button"
+                                role="tab"
+                                aria-selected={view === v}
+                                onClick={() => setView(v)}
+                                className={`flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-colors ${view === v ? 'bg-white text-black' : 'text-slate-400 hover:text-white'}`}
+                            >
+                                {v} <span className={`ml-1 tabular-nums ${view === v ? 'text-slate-500' : 'text-slate-600'}`}>{counts[v]}</span>
+                            </button>
+                        ))}
                     </div>
 
-                    <div className="flex flex-wrap gap-2 w-full md:w-auto">
-                        {['All', 'Football', 'Cricket', 'Badminton'].map((cat) => (
-                            <FilterButton
-                                key={cat}
-                                label={cat}
-                                active={selectedCategory === cat}
-                                onClick={() => setSelectedCategory(cat)}
+                    <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+                        <div className="flex gap-2 overflow-x-auto pb-1 sm:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0">
+                            {categories.map((c) => (
+                                <button
+                                    key={c}
+                                    type="button"
+                                    aria-pressed={category === c}
+                                    onClick={() => setCategory(c)}
+                                    className={`shrink-0 px-4 py-2 rounded-xl text-xs font-bold border transition-colors ${category === c ? 'bg-neon-green text-black border-neon-green' : 'bg-slate-900/60 text-slate-400 border-white/10 hover:text-white'}`}
+                                >
+                                    {c}
+                                </button>
+                            ))}
+                        </div>
+                        <label className="relative flex items-center sm:w-64">
+                            <Search className="absolute left-3 w-4 h-4 text-slate-500" />
+                            <input
+                                type="search"
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder="Search events or areas"
+                                aria-label="Search tournaments"
+                                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-900/70 border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-neon-green/50"
                             />
-                        ))}
+                        </label>
                     </div>
                 </div>
 
                 {/* Grid */}
                 {loading ? (
-                    <div className="flex flex-col items-center justify-center py-20 animate-pulse">
-                         <Trophy className="w-16 h-16 text-slate-700 mb-4" />
-                         <p className="text-slate-500 font-bold uppercase tracking-widest">Loading Tournaments...</p>
-                    </div>
-                ) : filteredTournaments.length > 0 ? (
-                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {filteredTournaments.map((tournament, index) => (
-                            <TournamentCard
-                                key={tournament.id}
-                                tournament={tournament}
-                                index={index}
-                                onRegister={(id) => navigate(`/tournaments/${id}/register`)}
-                            />
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">{Array.from({ length: 6 }, (_, i) => <CardSkeleton key={i} />)}</div>
+                ) : visible.length ? (
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {visible.map((t, i) => (
+                            <TournamentCard key={t.id} t={t} index={i % 3} onRegister={register} onBracket={setBracketFor} />
                         ))}
                     </div>
                 ) : (
                     <div className="text-center py-20 text-slate-500 border border-dashed border-white/10 rounded-3xl bg-slate-900/20">
-                        <Trophy className="w-16 h-16 mx-auto mb-4 opacity-20" />
-                        <h3 className="text-xl font-bold text-slate-300 mb-2">No Tournaments found</h3>
-                        <p>Check back later for new events.</p>
+                        <Trophy className="w-14 h-14 mx-auto mb-4 opacity-20" />
+                        <h3 className="text-xl font-bold text-slate-300 mb-2">No tournaments match</h3>
+                        <p className="text-sm">Try another sport or status, or check back soon for new events.</p>
                     </div>
                 )}
-
             </main>
 
             <Footer />
+
+            <AnimatePresence>
+                {bracketFor && <BracketModal t={bracketFor} onClose={closeBracket} onRegister={register} />}
+            </AnimatePresence>
         </div>
     );
 }
