@@ -12,7 +12,9 @@ A responsive turf booking platform for athletes, venue partners and admins, buil
 
 <br/>
 
-<img src="docs/screenshots/venues.png" alt="TurfX venue discovery page" width="100%"/>
+<img src="docs/demo.gif" alt="TurfX demo: browse venues, book a weekend slot, plan tactics in the Playbook, then run a coin toss and auto-balance teams in the Draft Room" width="100%"/>
+
+<sub>Venue discovery → slot booking with weekend pricing → Tactical Playbook → Draft Room coin toss and 1-click team balance</sub>
 
 </div>
 
