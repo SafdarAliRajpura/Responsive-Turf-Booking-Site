@@ -2,24 +2,47 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-    MapPin, IndianRupee,
-    CheckCircle, Star,
-    ChevronDown, ArrowLeft, ArrowRight, MessageSquare, Send, Navigation
+    MapPin, Star, MessageSquare, Send, Navigation,
+    Car, Wifi, Coffee, Zap, Activity, Luggage, ShowerHead, Award
 } from 'lucide-react';
 import VenueMap from '../components/common/VenueMap';
 import useNavigation from '../hooks/useNavigation';
-
-// Reuse images
-import carbonFibrePattern from '../assets/images/common/carbon-fibre.png';
-import { 
-    Car, Wifi, Coffee, Zap, 
-    Activity, Luggage, ShowerHead, Award
-} from 'lucide-react';
 
 import Header from '../components/common/Header';
 import Footer from '../components/common/Footer';
 import { API_BASE_URL } from '../config';
 import { formatBookingDate, getLocalTodayDate, parseTimeToMinutes, quoteRate } from '../utils/bookingPricing';
+import VenueGallery from '../features/booking/VenueGallery';
+import DateStrip from '../features/booking/DateStrip';
+import CourtPicker from '../features/booking/CourtPicker';
+import SlotPicker from '../features/booking/SlotPicker';
+import BookingSummary from '../features/booking/BookingSummary';
+import SuccessTicket from '../features/booking/SuccessTicket';
+
+const AMENITIES = {
+    parking: { label: 'Parking', icon: Car },
+    wifi: { label: 'Free WiFi', icon: Wifi },
+    showers: { label: 'Showers', icon: ShowerHead },
+    power_backup: { label: 'Power backup', icon: Zap },
+    canteen: { label: 'Café', icon: Coffee },
+    locker: { label: 'Lockers', icon: Luggage },
+    first_aid: { label: 'First aid', icon: Activity }
+};
+
+function Step({ n, title, hint, children }) {
+    return (
+        <section className="space-y-4">
+            <div className="flex items-baseline justify-between gap-4">
+                <h3 className="flex items-center gap-3 text-sm font-black uppercase tracking-[0.2em] text-white">
+                    <span className="w-7 h-7 rounded-full bg-neon-green/15 border border-neon-green/40 text-neon-green text-xs flex items-center justify-center">{n}</span>
+                    {title}
+                </h3>
+                {hint && <span className="text-[11px] font-bold text-slate-500 text-right">{hint}</span>}
+            </div>
+            {children}
+        </section>
+    );
+}
 
 export default function Booking() {
     const { id } = useParams();
@@ -84,7 +107,7 @@ export default function Booking() {
                             if (!parsedCourts[sportName]) parsedCourts[sportName] = [];
                             const label = `${c.name} (${c.category}) - ₹${c.price}/hr`;
                             parsedCourts[sportName].push(label);
-                            courtLookup[label] = { name: c.name, price: Number(c.price) };
+                            courtLookup[label] = { name: c.name, category: c.category, price: Number(c.price) };
                         });
                     } else {
                         // Fallback logic for legacy turfs without court mapping
@@ -92,7 +115,7 @@ export default function Booking() {
                         (v.sports || ["Football"]).forEach(s => {
                             const label = `Main Arena (${s}) - ₹${v.price}/hr`;
                             parsedCourts[s] = [label];
-                            courtLookup[label] = { name: 'Main Arena', price: Number(v.price) };
+                            courtLookup[label] = { name: 'Main Arena', category: s, price: Number(v.price) };
                         });
                     }
 
@@ -109,7 +132,7 @@ export default function Booking() {
                         slots: v.slots || [],
                         courts: parsedCourts,
                         amenities: v.amenities || [],
-                        images: (v.images && v.images.length > 0) ? v.images : [v.image || carbonFibrePattern],
+                        images: (v.images && v.images.length > 0) ? v.images : (v.image ? [v.image] : []),
                         coordinates: v.coordinates || { lat: 0, lng: 0 }
                     };
                     setVenue(mappedVenue);
@@ -148,6 +171,12 @@ export default function Booking() {
     useEffect(() => {
         refreshBookedSlots();
     }, [refreshBookedSlots]);
+
+    // Pre-select the court when the chosen sport has only one
+    const courtsForSport = venue?.courts?.[selectedSport];
+    useEffect(() => {
+        if (courtsForSport?.length === 1 && !selectedCourt) setSelectedCourt(courtsForSport[0]);
+    }, [courtsForSport, selectedCourt]);
 
     useEffect(() => {
         if (!venue || id === '1' || id === '2') return;
@@ -267,7 +296,8 @@ export default function Booking() {
 
                         const verifyData = await verifyRes.json();
                         if (verifyData.success) {
-                            setLastBooking(bookingData);
+                            setLastBooking({ ...bookingData, id: orderData.bookingId });
+                            setSelectedTime(null);
                             setShowPaymentModal(true);
                             refreshBookedSlots();
                         } else {
@@ -362,8 +392,6 @@ export default function Booking() {
         return bookedSlots.some(b => !b.mine && b.timeSlot && b.timeSlot.startsWith(prefix));
     };
 
-    const isSlotBooked = (t) => selectedCourt && (isSlotPast(t) || isSlotTaken(t));
-
     const selectedCourtInfo = venue.courtLookup?.[selectedCourt];
     const displayQuote = quoteRate({
         courtPrice: selectedCourtInfo ? selectedCourtInfo.price : venue.price,
@@ -373,298 +401,235 @@ export default function Booking() {
         time: selectedTime
     });
 
+    const statusFor = (t) => (isSlotPast(t) ? 'past' : isSlotTaken(t) ? 'taken' : null);
+    const priceFor = (t) => quoteRate({
+        courtPrice: selectedCourtInfo ? selectedCourtInfo.price : venue.price,
+        weekendPrice: venue.weekendPrice,
+        peakHourPrice: venue.peakHourPrice,
+        date: selectedDate,
+        time: t
+    });
+    const baseRate = Number(selectedCourtInfo ? selectedCourtInfo.price : venue.price) || 0;
+    const ready = !!(selectedCourt && selectedTime);
+    const missingStep = !selectedCourt ? 'Choose a court to see open times.' : 'Pick a time slot to continue.';
+    const amenities = venue.amenities?.length > 0 ? venue.amenities : ['parking', 'wifi', 'showers', 'power_backup'];
+    const sportsList = venue.sports || [];
+    const stepOffset = sportsList.length > 1 ? 1 : 0;
+
     return (
         <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-neon-green selection:text-black flex flex-col relative">
+            {/* Ambient glow */}
+            <div className="fixed inset-0 pointer-events-none" aria-hidden>
+                <div className="absolute top-[-10%] right-[5%] w-[520px] h-[520px] bg-neon-green/5 rounded-full blur-[120px]" />
+                <div className="absolute bottom-[-10%] left-[5%] w-[480px] h-[480px] bg-neon-blue/5 rounded-full blur-[120px]" />
+            </div>
 
             <AnimatePresence>
-                {showPaymentModal && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-                            onClick={() => setShowPaymentModal(false)}
-                        />
-                        <motion.div
-                            initial={{ scale: 0.95, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            exit={{ scale: 0.95, opacity: 0 }}
-                            className="relative bg-slate-900 border border-white/10 p-8 rounded-3xl shadow-2xl max-w-md w-full text-center"
-                        >
-                            <div className="w-20 h-20 bg-neon-green/10 rounded-full flex items-center justify-center mx-auto mb-6 border border-neon-green/20">
-                                <CheckCircle className="w-10 h-10 text-neon-green" />
-                            </div>
-                            <h2 className="text-2xl font-black italic uppercase text-white mb-2">
-                                Match Secured!
-                            </h2>
-                            <p className="text-slate-400 mb-8 text-sm">Your reservation is confirmed. Get ready to play!</p>
-                            {lastBooking && (
-                                <div className="bg-white/5 rounded-xl p-4 mb-8 text-left border border-white/5 text-xs space-y-2">
-                                    <div className="flex justify-between font-bold"><span>Ground</span><span>{lastBooking.turfName}</span></div>
-                                    <div className="flex justify-between"><span>Date</span><span>{lastBooking.date}</span></div>
-                                    <div className="flex justify-between"><span>Slot</span><span>{lastBooking.timeSlot.split(' - ')[0]}</span></div>
-                                </div>
-                            )}
-                            <button
-                                onClick={() => navigate('/bookings')}
-                                className="w-full py-4 bg-neon-green text-black font-black uppercase tracking-wider rounded-xl shadow-[0_0_20px_rgba(57,255,20,0.3)] hover:scale-[1.02] active:scale-[0.98] transition-all"
-                            >
-                                View My Bookings
-                            </button>
-                        </motion.div>
-                    </div>
+                {showPaymentModal && lastBooking && (
+                    <SuccessTicket
+                        booking={lastBooking}
+                        onClose={() => setShowPaymentModal(false)}
+                        onViewBookings={() => navigate('/bookings')}
+                    />
                 )}
             </AnimatePresence>
 
             <Header />
 
-            <main className="relative z-10 flex-grow max-w-5xl mx-auto px-6 py-12 w-full">
+            <main className="relative z-10 flex-grow max-w-7xl mx-auto px-4 md:px-6 pt-8 pb-36 lg:pb-16 w-full">
+                <VenueGallery
+                    images={venue.images}
+                    name={venue.name}
+                    location={venue.location}
+                    rating={venue.rating}
+                    sports={sportsList}
+                    onBack={() => navigate(-1)}
+                />
 
-                {/* Header Section */}
-                <div className="mb-12 border-b border-white/10 pb-8">
-                    <button onClick={() => navigate(-1)} className="group flex items-center gap-2 mb-6 text-slate-400 hover:text-white transition-colors">
-                        <div className="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center group-hover:bg-neon-green group-hover:text-black transition-all">
-                            <ArrowLeft className="w-4 h-4" />
-                        </div>
-                        <span className="text-xs font-bold uppercase tracking-wider">Return</span>
-                    </button>
-                    <h1 className="text-4xl md:text-5xl font-black italic uppercase text-white mb-4 tracking-tighter">{venue.name}</h1>
-                    <div className="flex flex-wrap items-center gap-4 text-slate-400 text-sm">
-                        <div className="flex items-center gap-2"><MapPin className="w-4 h-4 text-neon-pink" /> {venue.location}</div>
-                        <div className="flex items-center gap-2 border-l border-white/10 pl-4"><Star className="w-4 h-4 text-neon-yellow fill-current" /> <span className="font-bold text-white">{venue.rating}</span> <span className="text-xs opacity-50">(Community Score)</span></div>
-                    </div>
-                </div>
-
-                <div className="max-w-3xl mx-auto space-y-12">
-                    {/* Arena Amenities Pill Row */}
-                    <div className="flex flex-wrap gap-3 justify-center">
-                        {(venue.amenities.length > 0 ? venue.amenities : ['parking', 'wifi', 'showers', 'power_backup']).map(id => {
-                            const icons = {
-                                parking: { label: 'Parking', icon: Car },
-                                wifi: { label: 'Free WiFi', icon: Wifi },
-                                showers: { label: 'Showers', icon: ShowerHead },
-                                power_backup: { label: 'Power', icon: Zap },
-                                canteen: { label: 'Café', icon: Coffee },
-                                locker: { label: 'Locker', icon: Luggage },
-                                first_aid: { label: 'First Aid', icon: Activity }
-                            };
-                            const item = icons[id] || { label: id, icon: Award };
-                            return (
-                                <span key={id} className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/5 rounded-full text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                                    <item.icon className="w-4 h-4 text-neon-blue" />
-                                    {item.label}
-                                </span>
-                            );
-                        })}
-                    </div>
-
-                    <div className="text-center space-y-6">
-                        <h2 className="text-2xl font-black italic uppercase text-white tracking-widest">Arena Overview</h2>
-                        <p className="text-slate-400 leading-relaxed font-medium text-lg">
-                            {venue.description}
-                        </p>
-                    </div>
-
-                {/* Unified Booking Panel */}
-                <div className="bg-slate-900 border border-white/10 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden mb-16">
-                    {/* Decorative Background Pattern */}
-                    <div className="absolute top-0 right-0 w-64 h-64 bg-neon-green/5 rounded-full blur-[100px] pointer-events-none" />
-                    
-                    <div className="max-w-3xl mx-auto space-y-10">
-                        {/* Highlights */}
-                        <div className="flex flex-wrap gap-4 justify-center">
-                            {venue.sports?.map(s => (
-                                <span key={s} className="px-4 py-2 bg-white/5 border border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-slate-300">{s} Certified</span>
-                            ))}
-                        </div>
-
-                        {/* Config Selectors */}
-                        <div className="grid md:grid-cols-2 gap-8">
-                            <div className="space-y-4">
-                                <label className="text-[10px] font-black uppercase tracking-[0.2em] text-neon-blue ml-1">Choose Sport</label>
-                                <div className="relative">
-                                    <select value={selectedSport} onChange={(e) => { setSelectedSport(e.target.value); setSelectedCourt(''); }} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold appearance-none focus:border-neon-blue transition-colors">
-                                        {venue.sports?.map((s) => <option key={s} value={s}>{s}</option>)}
-                                    </select>
-                                    <ChevronDown className="absolute right-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                                </div>
-                            </div>
-                            <div className="space-y-4">
-                                <label className="text-[10px] font-black uppercase tracking-[0.2em] text-neon-pink ml-1">Select Date</label>
-                                <input type="date" value={selectedDate} min={getLocalTodayDate()} onChange={(e) => { setSelectedDate(e.target.value); setSelectedTime(null); }} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold tracking-widest focus:border-neon-pink transition-colors appearance-none [&::-webkit-calendar-picker-indicator]:invert" />
-                            </div>
-                        </div>
-
-                        <div className="space-y-4">
-                            <label className="text-[10px] font-black uppercase tracking-[0.2em] text-neon-green ml-1">Pick Arena / Court</label>
-                            <div className="relative">
-                                <select value={selectedCourt} onChange={(e) => { setSelectedCourt(e.target.value); setSelectedTime(null); }} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold appearance-none focus:border-neon-green transition-colors">
-                                    <option value="">Choose your preferred ground...</option>
-                                    {venue.courts[selectedSport]?.map((c) => <option key={c} value={c}>{c}</option>)}
-                                </select>
-                                <ChevronDown className="absolute right-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                            </div>
-                        </div>
-
-                        <div className="space-y-4">
-                            <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 ml-1">Available Matches</label>
-                            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
-                                {times.map((t, i) => {
-                                    const booked = isSlotBooked(t);
+                <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-8 xl:gap-12 items-start">
+                    <div className="space-y-10 min-w-0">
+                        {/* Overview */}
+                        <motion.section
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="rounded-[2rem] border border-white/10 bg-slate-900/60 p-6 md:p-8"
+                        >
+                            <h2 className="text-xs font-black uppercase tracking-[0.3em] text-neon-blue mb-3">About this arena</h2>
+                            <p className="text-slate-300 leading-relaxed">{venue.description}</p>
+                            <div className="mt-6 flex flex-wrap gap-2.5">
+                                {amenities.map((key) => {
+                                    const item = AMENITIES[key] || { label: key.replace(/_/g, ' '), icon: Award };
                                     return (
-                                        <button key={i} disabled={booked || !selectedCourt} onClick={() => setSelectedTime(t)} title={booked ? (isSlotTaken(t) ? 'Already booked' : 'This time has passed') : undefined} className={`py-4 rounded-2xl border text-xs font-black transition-all ${booked ? 'bg-slate-900 border-red-500/30 text-red-500/30 cursor-not-allowed line-through' : !selectedCourt ? 'bg-slate-950/50 border-white/5 text-slate-600 cursor-not-allowed' : selectedTime === t ? 'bg-neon-green text-black border-neon-green shadow-lg scale-105' : 'bg-slate-950 border-white/10 text-slate-400 hover:border-white/30 hover:text-white'}`}>
-                                            {booked ? (isSlotTaken(t) ? 'FULL' : 'PAST') : t}
-                                        </button>
+                                        <span key={key} className="flex items-center gap-2 px-3.5 py-2 bg-white/5 border border-white/10 rounded-full text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                                            <item.icon className="w-4 h-4 text-neon-blue" /> {item.label}
+                                        </span>
                                     );
                                 })}
                             </div>
-                        </div>
+                        </motion.section>
 
-                        {/* Summary & Confirm Block */}
-                        <div className="pt-10 border-t border-white/5">
-                            <div className="flex flex-col md:flex-row items-center justify-between gap-8">
-                                <div className="text-center md:text-left">
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1">Total Fee</p>
-                                    <h4 className="text-4xl font-black text-white italic flex items-center gap-2 justify-center md:justify-start">
-                                        <IndianRupee className="w-8 h-8 text-neon-green" />
-                                        {displayQuote.amount}
-                                    </h4>
-                                    {(displayQuote.isWeekend || displayQuote.isPeak) && (
-                                        <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-neon-yellow">
-                                            {[displayQuote.isWeekend && 'Weekend rate', displayQuote.isPeak && 'Peak-hour rate (6–10 PM)'].filter(Boolean).join(' · ')}
-                                        </p>
-                                    )}
-                                </div>
-                                <div className="w-full md:w-auto">
+                        {/* Booking steps */}
+                        <motion.section
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.08 }}
+                            className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-slate-900 p-6 md:p-8 space-y-10 shadow-2xl"
+                        >
+                            <div className="relative">
+                                <div className="absolute -top-8 -right-8 w-64 h-64 bg-neon-green/5 rounded-full blur-[100px] pointer-events-none" />
+                                <p className="text-xs font-black uppercase tracking-[0.3em] text-neon-green">Book a slot</p>
+                                <h2 className="text-3xl font-black italic uppercase tracking-tighter text-white">Lock in your match</h2>
+                            </div>
+
+                            {sportsList.length > 1 && (
+                                <Step n={1} title="Sport">
+                                    <div className="flex flex-wrap gap-2.5">
+                                        {sportsList.map((s) => (
+                                            <button
+                                                key={s}
+                                                type="button"
+                                                aria-pressed={selectedSport === s}
+                                                onClick={() => { setSelectedSport(s); setSelectedCourt(''); setSelectedTime(null); }}
+                                                className={`px-5 py-2.5 rounded-full border text-sm font-black uppercase tracking-wider transition-all ${selectedSport === s ? 'bg-neon-blue text-black border-neon-blue' : 'bg-slate-950 border-white/10 text-slate-300 hover:border-white/30'}`}
+                                            >
+                                                {s}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </Step>
+                            )}
+
+                            <Step n={1 + stepOffset} title="Date" hint={venue.weekendPrice > baseRate ? `Weekends ₹${venue.weekendPrice}/hr` : null}>
+                                <DateStrip
+                                    value={selectedDate}
+                                    onChange={(d) => { setSelectedDate(d); setSelectedTime(null); }}
+                                    weekendSurcharge={venue.weekendPrice > baseRate}
+                                />
+                            </Step>
+
+                            <Step n={2 + stepOffset} title="Court">
+                                <CourtPicker
+                                    courts={courtsForSport || []}
+                                    lookup={venue.courtLookup}
+                                    value={selectedCourt}
+                                    onChange={(c) => { setSelectedCourt(c); setSelectedTime(null); }}
+                                />
+                            </Step>
+
+                            <Step n={3 + stepOffset} title="Time" hint={venue.peakHourPrice > baseRate ? `Peak 6–10 PM ₹${venue.peakHourPrice}/hr` : null}>
+                                <SlotPicker
+                                    times={times}
+                                    value={selectedTime}
+                                    onChange={setSelectedTime}
+                                    status={statusFor}
+                                    price={priceFor}
+                                    disabled={!selectedCourt}
+                                />
+                                {!selectedCourt && <p className="text-sm text-slate-500">Choose a court above to see open times.</p>}
+                            </Step>
+                        </motion.section>
+
+                        {/* Location */}
+                        <section>
+                            <h2 className="text-2xl md:text-3xl font-black italic uppercase text-white tracking-tighter flex items-center gap-3 mb-6">
+                                <MapPin className="w-7 h-7 text-neon-pink" /> Turf <span className="text-neon-pink">location</span>
+                            </h2>
+                            <div className="bg-slate-900 border border-white/10 rounded-[2rem] p-6 md:p-8 space-y-6">
+                                {navNotification && (
+                                    <div className="flex items-center gap-3 px-4 py-3 bg-neon-blue/10 border border-neon-blue/30 rounded-xl text-neon-blue text-sm font-bold">
+                                        <Navigation className="w-4 h-4 shrink-0" />
+                                        {navNotification}
+                                    </div>
+                                )}
+                                {navError && (
+                                    <div className="flex items-center gap-3 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm font-bold">
+                                        {navError}
+                                    </div>
+                                )}
+                                <VenueMap coordinates={venue.coordinates} />
+                                {venue.coordinates && venue.coordinates.lat !== 0 && (
                                     <button
-                                        onClick={processImmediateBooking}
-                                        disabled={!selectedTime || !selectedCourt || bookingInProgress}
-                                        className={`w-full px-12 py-5 rounded-2xl font-black uppercase tracking-widest transition-all text-sm flex items-center justify-center gap-3 ${!selectedTime || !selectedCourt ? 'bg-slate-800 text-slate-500 cursor-not-allowed opacity-50' : 'bg-white text-black hover:bg-neon-green hover:shadow-[0_0_30px_rgba(57,255,20,0.3)] group/btn active:scale-95'}`}
+                                        onClick={() => startNavigation(venue.coordinates)}
+                                        disabled={navLoading}
+                                        className="flex items-center gap-3 px-6 py-3 bg-neon-blue/10 border border-neon-blue/30 text-neon-blue font-black uppercase tracking-widest text-sm rounded-xl hover:bg-neon-blue hover:text-black transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
-                                        {bookingInProgress ? (
-                                            <div className="w-5 h-5 border-3 border-black/20 border-t-black rounded-full animate-spin" />
+                                        {navLoading ? (
+                                            <><div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> Getting location...</>
                                         ) : (
-                                            <>
-                                                Confirm & Secure <ArrowRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" />
-                                            </>
+                                            <><Navigation className="w-4 h-4" /> Start navigation</>
                                         )}
                                     </button>
-                                    <div className="mt-4 flex items-center justify-between px-2 opacity-40">
-                                        <div className="flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-slate-400">
-                                            <Zap className="w-3 h-3 text-neon-yellow" fill="currentColor" /> Instant
-                                        </div>
-                                        <div className="flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-slate-400">
-                                            <div className="w-1.5 h-1.5 rounded-full bg-neon-green" /> Secure
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            {bookingNotice && (
-                                <div role="status" className={`mt-6 rounded-2xl border px-5 py-4 text-sm font-bold ${bookingNotice.type === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-300' : 'border-neon-yellow/30 bg-neon-yellow/10 text-neon-yellow'}`}>
-                                    {bookingNotice.message}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-                </div>
-                {/* Location Section */}
-                <div className="mb-16">
-                    <h2 className="text-3xl font-black italic uppercase text-white tracking-tighter flex items-center gap-3 mb-8">
-                        <MapPin className="w-8 h-8 text-neon-pink" /> Turf <span className="text-neon-pink">Location</span>
-                    </h2>
-                    <div className="bg-slate-900 border border-white/10 rounded-[2.5rem] p-8 space-y-6">
-                        {/* Notification banner */}
-                        {navNotification && (
-                            <div className="flex items-center gap-3 px-4 py-3 bg-neon-blue/10 border border-neon-blue/30 rounded-xl text-neon-blue text-sm font-bold">
-                                <Navigation className="w-4 h-4 shrink-0" />
-                                {navNotification}
-                            </div>
-                        )}
-                        {/* Error banner */}
-                        {navError && (
-                            <div className="flex items-center gap-3 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm font-bold">
-                                {navError}
-                            </div>
-                        )}
-                        {/* Map */}
-                        <VenueMap coordinates={venue.coordinates} />
-                        {/* Navigation button */}
-                        {venue.coordinates && venue.coordinates.lat !== 0 && (
-                            <button
-                                onClick={() => startNavigation(venue.coordinates)}
-                                disabled={navLoading}
-                                className="flex items-center gap-3 px-6 py-3 bg-neon-blue/10 border border-neon-blue/30 text-neon-blue font-black uppercase tracking-widest text-sm rounded-xl hover:bg-neon-blue hover:text-black transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {navLoading ? (
-                                    <><div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> Getting Location...</>
-                                ) : (
-                                    <><Navigation className="w-4 h-4" /> Start Navigation</>
                                 )}
-                            </button>
-                        )}
-                    </div>
-                </div>
+                            </div>
+                        </section>
 
-                {/* Reviews Section */}
-                <div className="mt-20">
-                    <div className="flex items-center justify-between mb-10">
-                        <h2 className="text-3xl font-black italic uppercase text-white tracking-tighter flex items-center gap-3">
-                            <MessageSquare className="w-8 h-8 text-neon-blue" /> Athlete <span className="text-neon-blue">Feedback</span>
-                        </h2>
-                        <div className="px-4 py-2 bg-white/5 border border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-slate-400">
-                            {reviews.length} Feedbacks
-                        </div>
-                    </div>
+                        {/* Reviews */}
+                        <section>
+                            <div className="flex items-center justify-between mb-6">
+                                <h2 className="text-2xl md:text-3xl font-black italic uppercase text-white tracking-tighter flex items-center gap-3">
+                                    <MessageSquare className="w-7 h-7 text-neon-blue" /> Athlete <span className="text-neon-blue">feedback</span>
+                                </h2>
+                                <div className="px-4 py-2 bg-white/5 border border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                    {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}
+                                </div>
+                            </div>
 
-                    <div className="grid lg:grid-cols-12 gap-12">
-                        <div className="lg:col-span-12 space-y-4">
                             {reviews.length === 0 ? (
-                                <div className="text-center py-20 bg-slate-900/50 rounded-[2.5rem] border border-white/5 border-dashed">
-                                    <Star className="w-12 h-12 text-slate-800 mx-auto mb-4" />
+                                <div className="text-center py-14 bg-slate-900/50 rounded-[2rem] border border-white/5 border-dashed">
+                                    <Star className="w-10 h-10 text-slate-700 mx-auto mb-3" />
                                     <p className="text-slate-500 font-bold uppercase text-xs tracking-widest">No match feedback yet</p>
                                 </div>
                             ) : (
-                                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                <div className="grid md:grid-cols-2 gap-4">
                                     {reviews.map((rev) => (
-                                        <motion.div key={rev._id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-slate-900/50 p-8 rounded-3xl border border-white/5 hover:border-white/10 transition-all">
-                                            <div className="flex justify-between items-start mb-6">
-                                                <div className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center text-neon-blue font-black border border-white/10">{rev.user.charAt(0)}</div>
+                                        <motion.div key={rev._id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-slate-900/50 p-6 rounded-3xl border border-white/5 hover:border-white/10 transition-all">
+                                            <div className="flex justify-between items-start mb-4">
+                                                <div className="w-11 h-11 rounded-2xl bg-white/5 flex items-center justify-center text-neon-blue font-black border border-white/10">{rev.user?.charAt(0)}</div>
                                                 <div className="flex items-center gap-1 bg-black/30 px-3 py-1 rounded-full text-[10px] font-black text-neon-yellow">★ {rev.rating}</div>
                                             </div>
                                             <h4 className="text-white font-bold mb-1">{rev.user}</h4>
-                                            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-4">{new Date(rev.createdAt).toLocaleDateString()}</p>
+                                            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-3">{new Date(rev.createdAt).toLocaleDateString()}</p>
                                             <p className="text-slate-400 text-sm leading-relaxed italic">"{rev.comment}"</p>
                                         </motion.div>
                                     ))}
                                 </div>
                             )}
-                        </div>
-                        
-                        {/* Floating Add Review Box */}
-                        <div className="lg:col-span-12 mt-12 bg-slate-900 p-10 rounded-[2.5rem] border border-white/10">
-                            <h3 className="text-xl font-black italic uppercase text-white mb-8">Post Match Report</h3>
-                            <div className="grid md:grid-cols-2 gap-10">
-                                <div className="space-y-6">
-                                    <div className="flex gap-3">
-                                        {[1, 2, 3, 4, 5].map((s) => (
-                                            <button key={s} onClick={() => setNewReview(prev => ({ ...prev, rating: s }))} className="transition-transform hover:scale-125 focus:outline-none">
-                                                <Star className={`w-10 h-10 ${newReview.rating >= s ? 'text-neon-yellow fill-neon-yellow drop-shadow-[0_0_15px_rgba(255,255,0,0.3)]' : 'text-slate-800'}`} />
-                                            </button>
-                                        ))}
+
+                            <div className="mt-6 bg-slate-900 p-6 md:p-8 rounded-[2rem] border border-white/10">
+                                <h3 className="text-lg font-black italic uppercase text-white mb-6">Post a match report</h3>
+                                <div className="grid md:grid-cols-2 gap-8">
+                                    <div className="space-y-4">
+                                        <div className="flex gap-2">
+                                            {[1, 2, 3, 4, 5].map((s) => (
+                                                <button key={s} aria-label={`${s} star${s > 1 ? 's' : ''}`} onClick={() => setNewReview(prev => ({ ...prev, rating: s }))} className="transition-transform hover:scale-125 focus:outline-none">
+                                                    <Star className={`w-9 h-9 ${newReview.rating >= s ? 'text-neon-yellow fill-neon-yellow drop-shadow-[0_0_15px_rgba(255,255,0,0.3)]' : 'text-slate-800'}`} />
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest leading-relaxed">Rate the ground, the lighting and the staff.</p>
                                     </div>
-                                    <p className="text-xs font-bold text-slate-500 uppercase tracking-widest leading-relaxed">Rate your ground experience, lighting conditions, and staff behavior.</p>
-                                </div>
-                                <div className="space-y-4">
-                                    <textarea value={newReview.comment} onChange={(e) => setNewReview(prev => ({ ...prev, comment: e.target.value }))} placeholder="Drop your feedback here..." className="w-full bg-slate-950 border border-white/10 rounded-2xl p-6 text-white text-sm focus:border-neon-yellow transition-all h-32 resize-none" />
-                                    <button onClick={submitReview} disabled={submittingReview || !newReview.comment.trim()} className={`w-full py-4 rounded-xl font-black uppercase tracking-widest transition-all ${!newReview.comment.trim() ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-neon-yellow text-black hover:bg-white hover:shadow-lg'}`}>{submittingReview ? 'POSTING...' : <><Send className="w-4 h-4 inline mr-2" /> SUBMIT REPORT</>}</button>
+                                    <div className="space-y-4">
+                                        <textarea value={newReview.comment} onChange={(e) => setNewReview(prev => ({ ...prev, comment: e.target.value }))} placeholder="Drop your feedback here..." className="w-full bg-slate-950 border border-white/10 rounded-2xl p-5 text-white text-sm focus:border-neon-yellow transition-all h-28 resize-none" />
+                                        <button onClick={submitReview} disabled={submittingReview || !newReview.comment.trim()} className={`w-full py-4 rounded-xl font-black uppercase tracking-widest transition-all ${!newReview.comment.trim() ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-neon-yellow text-black hover:bg-white hover:shadow-lg'}`}>{submittingReview ? 'Posting...' : <><Send className="w-4 h-4 inline mr-2" /> Submit report</>}</button>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        </section>
                     </div>
-                </div>
 
+                    <BookingSummary
+                        venueName={venue.name}
+                        cover={venue.images?.[0]}
+                        selection={{ sport: selectedSport, court: selectedCourtInfo, date: selectedDate, time: selectedTime }}
+                        quote={displayQuote}
+                        base={baseRate}
+                        ready={ready}
+                        busy={bookingInProgress}
+                        onConfirm={processImmediateBooking}
+                        notice={bookingNotice}
+                        missingStep={missingStep}
+                    />
+                </div>
             </main>
             <Footer />
         </div>
