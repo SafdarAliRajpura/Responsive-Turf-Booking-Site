@@ -1,22 +1,33 @@
-import React, { Suspense, useMemo, useSyncExternalStore } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useReducedMotion } from 'framer-motion';
 
-const hasWebGL = () => {
-    try {
-        const canvas = document.createElement('canvas');
-        return !!(window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl')));
-    } catch {
-        return false;
-    }
-};
+// Only a cheap API check here. Creating a throwaway WebGL context just to test support costs
+// seconds on some machines; if the real context fails, SceneErrorBoundary shows the fallback.
+const hasWebGL = () => typeof window !== 'undefined' && !!(window.WebGL2RenderingContext || window.WebGLRenderingContext);
 
 const SMALL_SCREEN = '(max-width: 767px)';
-const subscribe = (cb) => {
-    const mq = window.matchMedia(SMALL_SCREEN);
-    mq.addEventListener('change', cb);
-    return () => mq.removeEventListener('change', cb);
-};
-const isSmallScreen = () => window.matchMedia(SMALL_SCREEN).matches;
+function useMedia(query) {
+    const subscribe = useCallback((cb) => {
+        const mq = window.matchMedia(query);
+        mq.addEventListener('change', cb);
+        return () => mq.removeEventListener('change', cb);
+    }, [query]);
+    return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => true);
+}
+
+// Waits for the browser to be idle, so starting the GPU never stalls the page's entrance animations
+function useIdle(timeout = 2500) {
+    const [idle, setIdle] = useState(false);
+    useEffect(() => {
+        if (window.requestIdleCallback) {
+            const id = window.requestIdleCallback(() => setIdle(true), { timeout });
+            return () => window.cancelIdleCallback(id);
+        }
+        const id = setTimeout(() => setIdle(true), 1200);
+        return () => clearTimeout(id);
+    }, [timeout]);
+    return idle;
+}
 
 class SceneErrorBoundary extends React.Component {
     constructor(props) {
@@ -35,25 +46,28 @@ class SceneErrorBoundary extends React.Component {
 }
 
 /**
- * Renders a three.js scene only where it makes sense, loading its code on demand.
+ * Renders a three.js scene only where it makes sense, loading its code on demand once the page is idle.
  * Phones, reduced-motion users and browsers without WebGL get `fallback` instead,
- * and three.js is never downloaded for them.
+ * and three.js is never downloaded for them. `placeholder` (default: `fallback`) shows while loading.
+ * `smallScreen` is the media query that counts as too small (default: phones).
  *
- *   <Lazy3D load={() => import('./StadiumScene')} fallback={<img ... />} />
+ *   <Lazy3D load={() => import('./HeroParticles')} fallback={<img ... />} />
  */
-export default function Lazy3D({ load, fallback = null, allowSmallScreens = false, ...sceneProps }) {
+export default function Lazy3D({ load, fallback = null, placeholder = fallback, allowSmallScreens = false, smallScreen = SMALL_SCREEN, ...sceneProps }) {
     const reduceMotion = useReducedMotion();
-    const small = useSyncExternalStore(subscribe, isSmallScreen, () => true);
+    const small = useMedia(smallScreen);
     const webgl = useMemo(hasWebGL, []);
+    const idle = useIdle();
     // `load` is expected to be a stable module-level function
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const Scene = useMemo(() => React.lazy(load), []);
 
     if (reduceMotion || !webgl || (small && !allowSmallScreens)) return fallback;
+    if (!idle) return placeholder;
 
     return (
         <SceneErrorBoundary fallback={fallback}>
-            <Suspense fallback={fallback}>
+            <Suspense fallback={placeholder}>
                 <Scene {...sceneProps} />
             </Suspense>
         </SceneErrorBoundary>
