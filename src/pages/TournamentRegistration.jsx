@@ -44,8 +44,12 @@ export default function TournamentRegistration() {
         image: '',
         fee: 0,
         minPlayers: 1,
-        maxPlayers: 11
+        maxPlayers: 11,
+        isRegistrationOpen: true,
+        closedReason: null,
+        slotsLeft: null
     });
+    const [submitting, setSubmitting] = useState(false);
 
     const [formData, setFormData] = useState({
         teamName: '',
@@ -66,7 +70,10 @@ export default function TournamentRegistration() {
                         image: data.data.image,
                         fee: data.data.entryFee,
                         minPlayers: data.data.minPlayers || 5,
-                        maxPlayers: data.data.maxPlayers || 11
+                        maxPlayers: data.data.maxPlayers || 11,
+                        isRegistrationOpen: data.data.isRegistrationOpen !== false,
+                        closedReason: data.data.closedReason || null,
+                        slotsLeft: data.data.slotsLeft ?? null
                     });
                     // Initialize with minimum players required
                     setFormData(prev => ({
@@ -121,6 +128,17 @@ export default function TournamentRegistration() {
             return;
         }
 
+        if (!tournament.isRegistrationOpen) {
+            setToast({ message: tournament.closedReason || 'Registration is closed.', type: 'error' });
+            return;
+        }
+
+        const finish = (message) => {
+            setToast({ message, type: 'success' });
+            setTimeout(() => navigate('/bookings'), 1800);
+        };
+
+        setSubmitting(true);
         try {
             const res = await apiClient.post(`/tournaments/${id}/register`, {
                 teamName: formData.teamName,
@@ -129,21 +147,71 @@ export default function TournamentRegistration() {
                 contactNumber: formData.phone,
                 players: formData.players
             });
-
             const result = res.data;
-            if (result.success) {
-                setToast({ message: "Registration Successful! See you on the field.", type: 'success' });
-                setTimeout(() => {
-                    navigate('/tournaments');
-                }, 1500);
-            } else {
-                setToast({ message: result.message || "Registration failed", type: 'error' });
+
+            if (!result.requiresPayment) {
+                finish('Registration successful! See you on the field.');
+                setSubmitting(false);
+                return;
             }
+
+            // Paid event: collect the entry fee, then confirm the registration server-side
+            const sdkLoaded = await loadRazorpay();
+            if (!sdkLoaded) {
+                setToast({ message: 'Payment gateway failed to load. Check your connection and try again.', type: 'error' });
+                setSubmitting(false);
+                return;
+            }
+
+            const rzp = new window.Razorpay({
+                key: process.env.REACT_APP_RAZORPAY_KEY_ID,
+                amount: result.order.amount,
+                currency: result.order.currency || 'INR',
+                name: 'Arena Pro Elite',
+                description: `Tournament entry: ${tournament.name}`,
+                order_id: result.order.id,
+                prefill: { name: formData.captainName, email: formData.email, contact: formData.phone },
+                theme: { color: '#FFE600' },
+                handler: async (response) => {
+                    try {
+                        const verify = await apiClient.post('/tournaments/registrations/verify', {
+                            razorpay_order_id: response.razorpay_order_id,
+                            razorpay_payment_id: response.razorpay_payment_id,
+                            razorpay_signature: response.razorpay_signature
+                        });
+                        finish(verify.data?.message || 'Payment received. Your team is registered!');
+                    } catch (err) {
+                        setToast({ message: err.response?.data?.message || 'Could not verify the payment. If money was deducted, contact support.', type: 'error' });
+                    } finally {
+                        setSubmitting(false);
+                    }
+                },
+                modal: {
+                    ondismiss: () => {
+                        setSubmitting(false);
+                        setToast({ message: `Payment cancelled. Your spot is held for ${result.holdMinutes || 15} minutes — submit again to retry.`, type: 'info' });
+                    }
+                }
+            });
+            rzp.on('payment.failed', (resp) => {
+                setToast({ message: resp?.error?.description || 'Payment failed. Please try again.', type: 'error' });
+            });
+            rzp.open();
         } catch (error) {
             console.error("Registration error:", error);
-            setToast({ message: "Failed to connect to server", type: 'error' });
+            setToast({ message: error.response?.data?.message || "Failed to connect to server", type: 'error' });
+            setSubmitting(false);
         }
     };
+
+    const loadRazorpay = () => new Promise((resolve) => {
+        if (window.Razorpay) return resolve(true);
+        const script = document.createElement('script');
+        script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        script.onload = () => resolve(true);
+        script.onerror = () => resolve(false);
+        document.body.appendChild(script);
+    });
 
     return (
         <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-neon-yellow selection:text-black">
@@ -336,11 +404,22 @@ export default function TournamentRegistration() {
                                         <span className="text-slate-400 text-sm">Total Registration Fee</span>
                                         <span className="text-2xl font-black text-white flex items-center"><IndianRupee className="w-5 h-5" /> {tournament.fee}</span>
                                     </div>
+                                    {!tournament.isRegistrationOpen && (
+                                        <p className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-bold text-red-300">
+                                            {tournament.closedReason || 'Registration is closed for this tournament.'}
+                                        </p>
+                                    )}
+                                    {tournament.isRegistrationOpen && tournament.slotsLeft !== null && tournament.slotsLeft <= 3 && (
+                                        <p className="mb-4 text-xs font-bold text-orange-400">Only {tournament.slotsLeft} team slot{tournament.slotsLeft === 1 ? '' : 's'} left.</p>
+                                    )}
                                     <button
                                         type="submit"
-                                        className="w-full py-4 bg-gradient-to-r from-neon-yellow to-orange-500 rounded-xl font-black text-black uppercase tracking-wider text-lg shadow-lg hover:shadow-neon-yellow/20 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                                        disabled={submitting || !tournament.isRegistrationOpen}
+                                        className="w-full py-4 bg-gradient-to-r from-neon-yellow to-orange-500 rounded-xl font-black text-black uppercase tracking-wider text-lg shadow-lg hover:shadow-neon-yellow/20 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
                                     >
-                                        Confirm Registration <CheckCircle className="w-5 h-5" />
+                                        {!tournament.isRegistrationOpen ? 'Registration Closed'
+                                            : submitting ? 'Processing...'
+                                            : <>{Number(tournament.fee) > 0 ? 'Pay & Register' : 'Confirm Registration'} <CheckCircle className="w-5 h-5" /></>}
                                     </button>
                                 </div>
                             </form>

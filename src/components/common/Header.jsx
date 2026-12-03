@@ -97,7 +97,7 @@ const Header = () => {
 
                     {/* Search Results Dropdown */}
                     {showSearch && (searchQuery.length > 2) && (
-                        <div className="absolute top-full left-0 right-0 mt-3 bg-slate-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden backdrop-blur-2xl z-[100] max-h-[70vh] overflow-y-auto custom-scrollbar animate-in slide-in-from-top-2 duration-300">
+                        <div className="absolute top-full left-0 w-[min(420px,calc(100vw-2rem))] min-w-full mt-3 bg-slate-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden backdrop-blur-2xl z-[100] max-h-[70vh] overflow-y-auto custom-scrollbar animate-in slide-in-from-top-2 duration-300">
                             {searchResults.length > 0 ? (
                                 <div className="p-2 space-y-1">
                                     {searchResults.map((item, idx) => (

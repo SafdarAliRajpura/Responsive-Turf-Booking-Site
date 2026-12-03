@@ -7,6 +7,7 @@ import {
     MapPin, Zap, RefreshCcw
 } from 'lucide-react';
 import axios from 'axios';
+import { API_BASE_URL } from '../../../config';
 
 const ScannerModal = ({ data, error, onClose }) => (
     <motion.div
@@ -101,7 +102,7 @@ export default function Scanner() {
         try {
             const token = localStorage.getItem('token');
             const res = await axios.patch(
-                `http://localhost:5000/api/bookings/${bookingId}/check-in`,
+                `${API_BASE_URL}/bookings/${bookingId}/check-in`,
                 {},
                 { headers: { Authorization: `Bearer ${token}` } }
             );
@@ -248,7 +249,7 @@ export default function Scanner() {
                 </div>
             </div>
 
-            <style jsx>{`
+            <style>{`
                 @keyframes scan {
                     0% { top: 10%; opacity: 0; }
                     50% { opacity: 1; }

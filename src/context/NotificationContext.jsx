@@ -1,5 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import apiClient from '../utils/apiClient';
+
+const POLL_INTERVAL_MS = 20000;
 
 const NotificationContext = createContext();
 
@@ -10,40 +12,53 @@ export const NotificationProvider = ({ children }) => {
     const [unreadCount, setUnreadCount] = useState(0);
     const [latestToast, setLatestToast] = useState(null);
 
+    // IDs we've already seen; null until the first successful load so existing
+    // notifications don't all pop up as toasts on page load.
+    const seenIdsRef = useRef(null);
+    const toastTimerRef = useRef(null);
+
     const fetchNotifications = useCallback(async () => {
         try {
             const token = localStorage.getItem('token');
-            if (!token) return;
+            if (!token) {
+                seenIdsRef.current = null;
+                return;
+            }
 
             const res = await apiClient.get('/notifications');
             const notificationsArray = res.data.data || [];
             setNotifications(notificationsArray);
-            const unread = notificationsArray.filter(n => !n.isRead).length;
-            
-            // If new unread notifications arrive, trigger a toast for the most recent one
-            if (unread > unreadCount && notificationsArray[0]) {
-                const newNotif = notificationsArray[0];
-                if (!newNotif.isRead) {
-                    setLatestToast(newNotif);
-                    // Clear toast after 5 seconds
-                    setTimeout(() => setLatestToast(null), 5000);
-                }
+            setUnreadCount(notificationsArray.filter(n => !n.isRead).length);
+
+            const firstLoad = seenIdsRef.current === null;
+            const seen = seenIdsRef.current || new Set();
+            const fresh = notificationsArray.filter(n => !seen.has(n._id) && !n.isRead);
+            seenIdsRef.current = new Set(notificationsArray.map(n => n._id));
+
+            // Toast only notifications that genuinely arrived since the last poll
+            if (!firstLoad && fresh.length > 0) {
+                setLatestToast(fresh[0]);
+                clearTimeout(toastTimerRef.current);
+                toastTimerRef.current = setTimeout(() => setLatestToast(null), 5000);
             }
-            
-            setUnreadCount(unread);
         } catch (err) {
             console.error('Failed to fetch notifications:', err);
         }
-    }, [unreadCount]);
+    }, []);
 
     useEffect(() => {
-        const token = localStorage.getItem('token');
-        if (token) {
-            fetchNotifications();
-            // Poll for notifications every 3 seconds for a high-end "live" feel
-            const interval = setInterval(fetchNotifications, 3000);
-            return () => clearInterval(interval);
-        }
+        fetchNotifications();
+        // Poll while the tab is visible; refresh immediately when the user comes back
+        const interval = setInterval(() => {
+            if (document.visibilityState === 'visible') fetchNotifications();
+        }, POLL_INTERVAL_MS);
+        const onVisible = () => { if (document.visibilityState === 'visible') fetchNotifications(); };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+            clearInterval(interval);
+            clearTimeout(toastTimerRef.current);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
     }, [fetchNotifications]);
 
     const markAsRead = async (id) => {

@@ -6,18 +6,24 @@ import {
     X, MapPin, IndianRupee, Target
 } from 'lucide-react';
 import apiClient from '../../../utils/apiClient';
+import Toast from '../../../components/ui/Toast';
+
+const STATUS_LABELS = { Pending: 'Awaiting payment', 'Refund Pending': 'Refund pending' };
 
 const StatusBadge = ({ status }) => {
     const styles = {
         Confirmed: 'bg-neon-green/10 text-neon-green border-neon-green/20',
         Completed: 'bg-neon-blue/10 text-neon-blue border-neon-blue/20',
         Cancelled: 'bg-red-500/10 text-red-500 border-red-500/20',
-        Rejected: 'bg-red-500/10 text-red-500 border-red-500/20'
+        Rejected: 'bg-red-500/10 text-red-500 border-red-500/20',
+        Pending: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20',
+        'Refund Pending': 'bg-orange-500/10 text-orange-400 border-orange-500/20',
+        Refunded: 'bg-slate-500/10 text-slate-400 border-slate-500/20'
     };
 
     return (
-        <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.1em] border ${styles[status]}`}>
-            {status}
+        <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.1em] border ${styles[status] || 'bg-slate-500/10 text-slate-400 border-slate-500/20'}`}>
+            {STATUS_LABELS[status] || status}
         </span>
     );
 };
@@ -27,6 +33,7 @@ export default function Bookings() {
     const [bookingsState, setBookingsState] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedBooking, setSelectedBooking] = useState(null);
+    const [toast, setToast] = useState({ message: null, type: 'info' });
 
     const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
     const [bookingToCancel, setBookingToCancel] = useState(null);
@@ -40,7 +47,7 @@ export default function Bookings() {
             const res = await apiClient.get('/bookings');
             if (res.data.success) {
                 // Sort by date (newest first)
-                const sorted = res.data.data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+                const sorted = res.data.data.filter(b => String(b.status).toLowerCase() !== 'expired').sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
                 const mapped = sorted.map(b => ({
                     ...b,
                     id: b._id,
@@ -69,9 +76,11 @@ export default function Bookings() {
                 }
                 setIsCancelModalOpen(false);
                 setBookingToCancel(null);
+                setToast({ message: `Booking marked ${newStatus.toLowerCase()}`, type: 'success' });
             }
         } catch(err) {
             console.error("Status update failed:", err);
+            setToast({ message: err.response?.data?.message || 'Could not update the booking.', type: 'error' });
         }
     };
 
@@ -307,6 +316,8 @@ export default function Bookings() {
                     </div>
                 )}
             </AnimatePresence>
+
+            <Toast message={toast.message} type={toast.type} onClose={() => setToast({ ...toast, message: null })} />
         </div>
     );
 }

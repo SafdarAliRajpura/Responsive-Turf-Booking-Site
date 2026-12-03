@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -18,6 +18,8 @@ import {
 
 import Header from '../components/common/Header';
 import Footer from '../components/common/Footer';
+import { API_BASE_URL } from '../config';
+import { formatBookingDate, getLocalTodayDate, parseTimeToMinutes, quoteRate } from '../utils/bookingPricing';
 
 export default function Booking() {
     const { id } = useParams();
@@ -32,11 +34,6 @@ export default function Booking() {
     const [newReview, setNewReview] = useState({ rating: 5, comment: '' });
     const [submittingReview, setSubmittingReview] = useState(false);
 
-    const getLocalTodayDate = () => {
-        const d = new Date();
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    };
-
     const [selectedDate, setSelectedDate] = useState(getLocalTodayDate());
     const [selectedTime, setSelectedTime] = useState(null);
     const [selectedSport, setSelectedSport] = useState("Football");
@@ -44,6 +41,7 @@ export default function Booking() {
     const [bookingInProgress, setBookingInProgress] = useState(false);
     const [showPaymentModal, setShowPaymentModal] = useState(false);
     const [lastBooking, setLastBooking] = useState(null);
+    const [bookingNotice, setBookingNotice] = useState(null); // { type: 'error' | 'info', message }
 
     const { startNavigation, isLoading: navLoading, error: navError, notification: navNotification } = useNavigation();
 
@@ -64,12 +62,14 @@ export default function Booking() {
                     return;
                 }
 
-                const res = await fetch(`http://localhost:5000/api/venues/${id}`);
+                const res = await fetch(`${API_BASE_URL}/venues/${id}`);
                 const data = await res.json();
                 
                 if (data.success && data.data) {
                     const v = data.data;
                     let parsedCourts = {};
+                    // label shown in the dropdown -> court details sent to the server
+                    const courtLookup = {};
                     if (v.courts && v.courts.length > 0) {
                         v.courts.forEach(c => {
                             // Extract primary sport from category (e.g., "Football (5v5)" -> "Football")
@@ -82,13 +82,17 @@ export default function Booking() {
                             }
                             
                             if (!parsedCourts[sportName]) parsedCourts[sportName] = [];
-                            parsedCourts[sportName].push(`${c.name} (${c.category}) - ₹${c.price}/hr`);
+                            const label = `${c.name} (${c.category}) - ₹${c.price}/hr`;
+                            parsedCourts[sportName].push(label);
+                            courtLookup[label] = { name: c.name, price: Number(c.price) };
                         });
                     } else {
                         // Fallback logic for legacy turfs without court mapping
                         parsedCourts = {};
                         (v.sports || ["Football"]).forEach(s => {
-                            parsedCourts[s] = [`Main Arena (${s}) - ₹${v.price}/hr`];
+                            const label = `Main Arena (${s}) - ₹${v.price}/hr`;
+                            parsedCourts[s] = [label];
+                            courtLookup[label] = { name: 'Main Arena', price: Number(v.price) };
                         });
                     }
 
@@ -97,6 +101,9 @@ export default function Booking() {
                         location: v.location,
                         description: v.description || "Experience gold-standard facilities with pro-grade lighting and world-class turf quality at our premier sports arena.",
                         price: v.price,
+                        weekendPrice: Number(v.weekendPrice) || 0,
+                        peakHourPrice: Number(v.peakHourPrice) || 0,
+                        courtLookup,
                         sports: v.sports && v.sports.length > 0 ? v.sports : ["Football"],
                         rating: v.rating || 4.5,
                         slots: v.slots || [],
@@ -119,28 +126,34 @@ export default function Booking() {
     }, [id]);
 
     // Fetch dynamic availability
-    useEffect(() => {
-        if (!venue) return;
-        const fetchBookingsForVenue = async () => {
-            try {
-                const formattedDate = new Date(selectedDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-                const res = await fetch(`http://localhost:5000/api/bookings/public?turfName=${encodeURIComponent(venue.name)}&date=${encodeURIComponent(formattedDate)}`);
-                const data = await res.json();
-                if (data.success) {
-                    setBookedSlots(data.data);
-                }
-            } catch(err) {
-                console.error("Error fetching available slots:", err);
+    const venueName = venue?.name;
+    const refreshBookedSlots = useCallback(async () => {
+        if (!venueName) return;
+        try {
+            const formattedDate = formatBookingDate(selectedDate);
+            const token = localStorage.getItem('token');
+            // Sending the token (optional) lets the API flag our own unpaid hold so we can retry checkout
+            const res = await fetch(`${API_BASE_URL}/bookings/public?turfName=${encodeURIComponent(venueName)}&date=${encodeURIComponent(formattedDate)}`, {
+                headers: token ? { Authorization: `Bearer ${token}` } : {}
+            });
+            const data = await res.json();
+            if (data.success) {
+                setBookedSlots(data.data);
             }
-        };
-        fetchBookingsForVenue();
-    }, [venue, selectedDate]);
+        } catch(err) {
+            console.error("Error fetching available slots:", err);
+        }
+    }, [venueName, selectedDate]);
+
+    useEffect(() => {
+        refreshBookedSlots();
+    }, [refreshBookedSlots]);
 
     useEffect(() => {
         if (!venue || id === '1' || id === '2') return;
         const fetchReviews = async () => {
             try {
-                const res = await fetch(`http://localhost:5000/api/reviews/${id}`);
+                const res = await fetch(`${API_BASE_URL}/reviews/${id}`);
                 const data = await res.json();
                 if (data.success) setReviews(data.data);
             } catch(e) {
@@ -184,6 +197,11 @@ export default function Booking() {
 
     const processImmediateBooking = async () => {
         if (!selectedTime || !selectedCourt) return;
+        if (!localStorage.getItem('token')) {
+            setBookingNotice({ type: 'info', message: 'Please log in to book this slot. Redirecting…' });
+            setTimeout(() => navigate('/login'), 1200);
+            return;
+        }
         setBookingInProgress(true);
 
         const resSDK = await loadRazorpay();
@@ -193,33 +211,35 @@ export default function Booking() {
             return;
         }
 
-        let courtHourlyPrice = venue.price;
-        if (selectedCourt && selectedCourt.includes('₹')) {
-            const match = selectedCourt.match(/₹(\d+)\/hr/);
-            if (match) courtHourlyPrice = Math.round(Number(match[1]));
-        }
+        setBookingNotice(null);
+        const court = venue.courtLookup?.[selectedCourt];
 
-        const bookingData = {
-            turfName: venue.name,
+        // The server prices the slot itself (weekend / peak rules); we only say what we want to book
+        const orderRequest = {
+            venueId: id,
+            courtName: court ? court.name : undefined,
             sport: selectedSport,
-            date: new Date(selectedDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-            timeSlot: `${selectedTime} (${selectedCourt}) - 1h`,
-            price: courtHourlyPrice
+            date: selectedDate,
+            time: selectedTime
         };
 
         try {
             // Step 1: Create Order on Backend
-            const orderRes = await fetch('http://localhost:5000/api/payments/order', {
+            const orderRes = await fetch(`${API_BASE_URL}/payments/order`, {
                 method: 'POST',
-                headers: { 
+                headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${localStorage.getItem('token')}`
                 },
-                body: JSON.stringify({ amount: courtHourlyPrice, bookingData })
+                body: JSON.stringify(orderRequest)
             });
 
             const orderData = await orderRes.json();
-            if (!orderData.success) throw new Error(orderData.message);
+            if (!orderData.success) {
+                if (orderRes.status === 409) refreshBookedSlots();
+                throw new Error(orderData.message);
+            }
+            const bookingData = orderData.booking;
 
             // Step 2: Open Razorpay Checkout
             const options = {
@@ -232,7 +252,7 @@ export default function Booking() {
                 handler: async function (response) {
                     // Step 3: Verify Payment
                     try {
-                        const verifyRes = await fetch('http://localhost:5000/api/payments/verify', {
+                        const verifyRes = await fetch(`${API_BASE_URL}/payments/verify`, {
                             method: 'POST',
                             headers: { 
                                 'Content-Type': 'application/json',
@@ -241,8 +261,7 @@ export default function Booking() {
                             body: JSON.stringify({
                                 razorpay_order_id: response.razorpay_order_id,
                                 razorpay_payment_id: response.razorpay_payment_id,
-                                razorpay_signature: response.razorpay_signature,
-                                bookingId: orderData.bookingId
+                                razorpay_signature: response.razorpay_signature
                             })
                         });
 
@@ -250,11 +269,21 @@ export default function Booking() {
                         if (verifyData.success) {
                             setLastBooking(bookingData);
                             setShowPaymentModal(true);
+                            refreshBookedSlots();
                         } else {
-                            alert("Verification failed. Please contact support.");
+                            setBookingNotice({ type: 'error', message: verifyData.message || 'Payment verification failed. Please contact support.' });
                         }
                     } catch (err) {
                         console.error("Verification error:", err);
+                        setBookingNotice({ type: 'error', message: 'Could not verify the payment. If money was deducted, please contact support.' });
+                    }
+                },
+                modal: {
+                    ondismiss: () => {
+                        setBookingNotice({
+                            type: 'info',
+                            message: `Payment not completed. Your slot is held for ${orderData.holdMinutes || 15} minutes — press Confirm again to retry.`
+                        });
                     }
                 },
                 prefill: {
@@ -269,7 +298,7 @@ export default function Booking() {
 
         } catch(e) {
             console.error("Booking/Payment failed:", e);
-            alert(e.message || "Failed to initiate payment engine.");
+            setBookingNotice({ type: 'error', message: e.message || 'Failed to start the payment. Please try again.' });
         } finally {
             setBookingInProgress(false);
         }
@@ -286,7 +315,7 @@ export default function Booking() {
                 realUserName = parsed.first_name || parsed.email?.split('@')[0] || 'Athlete';
             }
 
-            const res = await fetch('http://localhost:5000/api/reviews', {
+            const res = await fetch(`${API_BASE_URL}/reviews`, {
                 method: 'POST',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -313,35 +342,36 @@ export default function Booking() {
         }
     };
 
-    const parseTimeToMinutes = (timeStr) => {
-        if (!timeStr) return 0;
-        const [time, modifier] = timeStr.trim().split(' ');
-        let [hours, minutes] = time.split(':').map(Number);
-        if (hours === 12) hours = 0;
-        if (modifier === 'PM') hours += 12;
-        return hours * 60 + (minutes || 0);
+    // "12:00 AM" is listed after 11 PM, i.e. it is the last slot of the selected day
+    const slotMinutes = (t) => {
+        const mins = parseTimeToMinutes(t);
+        return mins === 0 ? 24 * 60 : mins;
     };
 
-    const isSlotBooked = (t) => {
-        if (!selectedCourt) return false;
-        
-        const targetMins = parseTimeToMinutes(t);
-
-        // REAL-TIME CHECK: If the selected date is today, disable past time slots
-        const todayStr = getLocalTodayDate();
-        if (selectedDate === todayStr) {
-            const now = new Date();
-            const currentMins = now.getHours() * 60 + now.getMinutes();
-            if (targetMins <= currentMins) return true;
-        }
-
-        return bookedSlots.some(b => {
-             if (!b.timeSlot.includes(selectedCourt)) return false;
-             const bTimeStr = b.timeSlot.substring(0, 8);
-             const bStartMins = parseTimeToMinutes(bTimeStr);
-             return targetMins === bStartMins;
-        });
+    const isSlotPast = (t) => {
+        if (selectedDate !== getLocalTodayDate()) return false;
+        const now = new Date();
+        return slotMinutes(t) <= now.getHours() * 60 + now.getMinutes();
     };
+
+    const isSlotTaken = (t) => {
+        const courtName = venue.courtLookup?.[selectedCourt]?.name;
+        if (!courtName) return false;
+        // Match by start time + court name (the price in the stored label may differ, e.g. weekend rates)
+        const prefix = `${t} (${courtName} (`;
+        return bookedSlots.some(b => !b.mine && b.timeSlot && b.timeSlot.startsWith(prefix));
+    };
+
+    const isSlotBooked = (t) => selectedCourt && (isSlotPast(t) || isSlotTaken(t));
+
+    const selectedCourtInfo = venue.courtLookup?.[selectedCourt];
+    const displayQuote = quoteRate({
+        courtPrice: selectedCourtInfo ? selectedCourtInfo.price : venue.price,
+        weekendPrice: venue.weekendPrice,
+        peakHourPrice: venue.peakHourPrice,
+        date: selectedDate,
+        time: selectedTime
+    });
 
     return (
         <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-neon-green selection:text-black flex flex-col relative">
@@ -462,7 +492,7 @@ export default function Booking() {
                             </div>
                             <div className="space-y-4">
                                 <label className="text-[10px] font-black uppercase tracking-[0.2em] text-neon-pink ml-1">Select Date</label>
-                                <input type="date" value={selectedDate} min={new Date().toISOString().split('T')[0]} onChange={(e) => setSelectedDate(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold tracking-widest focus:border-neon-pink transition-colors appearance-none [&::-webkit-calendar-picker-indicator]:invert" />
+                                <input type="date" value={selectedDate} min={getLocalTodayDate()} onChange={(e) => { setSelectedDate(e.target.value); setSelectedTime(null); }} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold tracking-widest focus:border-neon-pink transition-colors appearance-none [&::-webkit-calendar-picker-indicator]:invert" />
                             </div>
                         </div>
 
@@ -483,8 +513,8 @@ export default function Booking() {
                                 {times.map((t, i) => {
                                     const booked = isSlotBooked(t);
                                     return (
-                                        <button key={i} disabled={booked || !selectedCourt} onClick={() => setSelectedTime(t)} className={`py-4 rounded-2xl border text-xs font-black transition-all ${booked ? 'bg-slate-900 border-red-500/30 text-red-500/30 cursor-not-allowed line-through' : !selectedCourt ? 'bg-slate-950/50 border-white/5 text-slate-600 cursor-not-allowed' : selectedTime === t ? 'bg-neon-green text-black border-neon-green shadow-lg scale-105' : 'bg-slate-950 border-white/10 text-slate-400 hover:border-white/30 hover:text-white'}`}>
-                                            {booked ? 'FULL' : t}
+                                        <button key={i} disabled={booked || !selectedCourt} onClick={() => setSelectedTime(t)} title={booked ? (isSlotTaken(t) ? 'Already booked' : 'This time has passed') : undefined} className={`py-4 rounded-2xl border text-xs font-black transition-all ${booked ? 'bg-slate-900 border-red-500/30 text-red-500/30 cursor-not-allowed line-through' : !selectedCourt ? 'bg-slate-950/50 border-white/5 text-slate-600 cursor-not-allowed' : selectedTime === t ? 'bg-neon-green text-black border-neon-green shadow-lg scale-105' : 'bg-slate-950 border-white/10 text-slate-400 hover:border-white/30 hover:text-white'}`}>
+                                            {booked ? (isSlotTaken(t) ? 'FULL' : 'PAST') : t}
                                         </button>
                                     );
                                 })}
@@ -497,9 +527,14 @@ export default function Booking() {
                                 <div className="text-center md:text-left">
                                     <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1">Total Fee</p>
                                     <h4 className="text-4xl font-black text-white italic flex items-center gap-2 justify-center md:justify-start">
-                                        <IndianRupee className="w-8 h-8 text-neon-green" /> 
-                                        {selectedCourt ? selectedCourt.match(/₹(\d+)/)?.[1] || venue.price : venue.price}
+                                        <IndianRupee className="w-8 h-8 text-neon-green" />
+                                        {displayQuote.amount}
                                     </h4>
+                                    {(displayQuote.isWeekend || displayQuote.isPeak) && (
+                                        <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-neon-yellow">
+                                            {[displayQuote.isWeekend && 'Weekend rate', displayQuote.isPeak && 'Peak-hour rate (6–10 PM)'].filter(Boolean).join(' · ')}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="w-full md:w-auto">
                                     <button
@@ -525,6 +560,11 @@ export default function Booking() {
                                     </div>
                                 </div>
                             </div>
+                            {bookingNotice && (
+                                <div role="status" className={`mt-6 rounded-2xl border px-5 py-4 text-sm font-bold ${bookingNotice.type === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-300' : 'border-neon-yellow/30 bg-neon-yellow/10 text-neon-yellow'}`}>
+                                    {bookingNotice.message}
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
