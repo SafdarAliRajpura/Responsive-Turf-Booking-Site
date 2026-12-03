@@ -29,10 +29,12 @@ TurfX connects athletes with sports venues. Players find a turf, pick a court an
 ## ✨ Features
 
 ### 🏃 For athletes
-- **Discover venues** by sport, location or name, with ratings, amenities and maps with navigation
-- **Book in seconds**: pick a court, date and slot, see weekend and peak-hour pricing up front, and pay with Razorpay
+- **Interactive 3D home**: a particle hero that morphs between a football, a cricket bat, a badminton racket and a trophy. Drag to spin, click to burst, and jump straight to venues for that sport
+- **Discover venues** in a grid, a split list-and-map view or a full map. Price pins cluster as you zoom out, and you can sort by price, rating or distance and get directions to any turf
+- **Book in seconds**: browse the venue's photo gallery, pick a court, date and slot, see weekend and peak-hour pricing in a sticky summary, and pay with Razorpay
 - **Live availability**: taken and past slots are blocked, and your slot is held for 15 minutes while you pay
-- **My Bookings** with downloadable PDF tickets and QR entry passes
+- **My Bookings as match tickets**: upcoming and past games with venue photos, kick-off, court and price. Flip a confirmed ticket to show its QR entry pass, or download it as a PDF
+- **Player card profile**: a collectible card styled by your skill tier, with an overall rating earned from XP, a holographic tilt and career stats on the back, plus a Rookie-to-Legend career path and a badge cabinet
 - **Tournaments**: browse events, register your squad and pay the entry fee online
 - **Community**: discussions, events and a leaderboard of top players
 
@@ -56,11 +58,19 @@ TurfX connects athletes with sports venues. Players find a turf, pick a court an
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/draft-room.png" alt="Draft room"/><p align="center"><b>Draft Room</b>: coin toss and captains' draft</p></td>
-    <td width="50%"><img src="docs/screenshots/tactic-board.png" alt="Tactical playbook"/><p align="center"><b>Tactical Playbook</b>: plan formations</p></td>
+    <td width="50%"><img src="docs/screenshots/home.jpg" alt="Home page with a 3D particle football"/><p align="center"><b>Home</b>: interactive 3D particle hero</p></td>
+    <td width="50%"><img src="docs/screenshots/venues.jpg" alt="Venues list beside a map with price pins"/><p align="center"><b>Venues</b>: split list and map with price pins</p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/venues.png" alt="Venue discovery"/><p align="center"><b>Venues</b>: find your home turf</p></td>
+    <td width="50%"><img src="docs/screenshots/booking.jpg" alt="Booking page with photo gallery and booking summary"/><p align="center"><b>Booking</b>: gallery, slot picker and live summary</p></td>
+    <td width="50%"><img src="docs/screenshots/player-card.jpg" alt="Profile with a holographic player card and career path"/><p align="center"><b>Profile</b>: player card and career path</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/match-tickets.jpg" alt="My Bookings with a ticket flipped to its QR entry pass"/><p align="center"><b>My Bookings</b>: flip tickets with QR entry passes</p></td>
+    <td width="50%"><img src="docs/screenshots/draft-room.png" alt="Draft room"/><p align="center"><b>Draft Room</b>: coin toss and captains' draft</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/tactic-board.png" alt="Tactical playbook"/><p align="center"><b>Tactical Playbook</b>: plan formations</p></td>
     <td width="50%"><img src="docs/screenshots/login.png" alt="Login"/><p align="center"><b>Sign in</b>: athletes, partners and admins</p></td>
   </tr>
 </table>
@@ -71,8 +81,9 @@ TurfX connects athletes with sports venues. Players find a turf, pick a court an
 |---|---|
 | UI | React 19, React Router 7, Tailwind CSS 3, Lucide icons |
 | Motion | Framer Motion, CSS 3D transforms |
+| 3D | three.js, React Three Fiber, a custom GLSL particle shader |
 | Data | Axios with a shared API client, React Context |
-| Maps | Leaflet / React Leaflet (OpenStreetMap) |
+| Maps | Leaflet / React Leaflet (OpenStreetMap) with custom price-pin clustering |
 | Charts | Recharts |
 | Payments | Razorpay Checkout |
 | Tickets and QR | qrcode.react, react-zxing (scanner), jsPDF, html2canvas |
@@ -87,6 +98,14 @@ The Arena Pro features use classic design patterns to keep the game logic modula
 | **Strategy + Factory** | Sport-specific scoring (`features/scorecard/patterns`), draft modes and formation presets |
 | **State** | Draft room flow: setup → coin toss → drafting → complete (`features/draft/patterns`) |
 | **Memento** | Undo/redo on the tactics board (`features/tactics/patterns`) |
+
+### Performance
+
+The heavy visuals only load where they are used, so the main bundle stays at about 138 kB gzipped:
+
+- **3D hero**: three.js is downloaded only on desktop, once the page is idle. Phones, tablets, browsers without WebGL and people who prefer reduced motion get a lightweight fallback instead.
+- **Maps**: Leaflet loads only when you open the Split or Map view, so the default venue grid never downloads it.
+- **Motion effects**: card tilt and count-up numbers use plain CSS and `requestAnimationFrame`, and respect reduced-motion settings.
 
 ## 🚀 Getting started
 
@@ -133,12 +152,18 @@ src/
 ├── assets/              # Images and static media
 ├── components/
 │   ├── common/          # Header, footer, shared layout
+│   ├── fx/              # Tilt cards, count-up numbers, on-demand 3D loader
 │   └── ui/              # Toasts and reusable UI pieces
 ├── context/             # Notification context
 ├── features/
 │   ├── admin/           # Admin dashboard, venues, users, bookings, inquiries
 │   ├── partner/         # Partner dashboard, turfs, bookings, QR scanner, analytics
 │   ├── auth/            # Login and registration
+│   ├── home/            # 3D particle hero (three.js / React Three Fiber)
+│   ├── venues/          # Venue map with price pins and clustering
+│   ├── booking/         # Booking page: gallery, court, date and slot pickers, summary, ticket
+│   ├── bookings/        # Flip match tickets for My Bookings
+│   ├── profile/         # Player card and skill tiers
 │   ├── draft/           # Draft Room (State and Strategy patterns)
 │   ├── scorecard/       # Score Ledger (Strategy and Factory patterns)
 │   └── tactics/         # Tactical Playbook (Strategy and Memento patterns)
