@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import {
-    Trophy, Calendar, MapPin, ArrowRight, Search, Users, Clock, GitBranch, X, Flame, Ticket, Swords
+    Trophy, Calendar, MapPin, ArrowRight, Search, Users, Clock, GitBranch, X, Flame, Ticket, Swords, ScrollText, RotateCcw
 } from 'lucide-react';
 import { TypeAnimation } from 'react-type-animation';
 
@@ -13,11 +13,23 @@ import TiltCard from '../components/fx/TiltCard';
 import CountUp from '../components/fx/CountUp';
 import apiClient from '../utils/apiClient';
 import {
-    toTournament, isOpen, STATUS_STYLE, inr, formatDay, formatTime
+    toTournament, isOpen, STATUS_STYLE, inr, formatDay, formatTime, bracketRounds
 } from '../features/tournaments/tournamentUtils';
 import Countdown, { useNow, shortLeft } from '../features/tournaments/Countdown';
 import SlotsMeter from '../features/tournaments/SlotsMeter';
 import BracketPreview from '../features/tournaments/BracketPreview';
+import Lazy3D from '../components/fx/Lazy3D';
+
+const loadTrophy = () => import('../features/tournaments/TrophyScene');
+
+// Shown instead of the 3D trophy with reduced motion or no WebGL, and while it loads
+const TrophyStill = () => (
+    <div className="absolute inset-0 flex items-center justify-center" aria-hidden>
+        <div className="relative w-56 h-56 rounded-full bg-gradient-to-b from-neon-yellow/15 to-transparent border border-neon-yellow/20 flex items-center justify-center">
+            <Trophy className="w-28 h-28 text-neon-yellow drop-shadow-[0_0_30px_rgba(250,204,21,0.55)]" strokeWidth={1.25} />
+        </div>
+    </div>
+);
 
 const reveal = (index = 0) => ({
     initial: { opacity: 0, y: 24 },
@@ -60,12 +72,104 @@ const ctaLabel = (t) => ({
     Housefull: 'Tournament full', Completed: 'Event ended', Closed: 'Registration closed'
 }[t.status]);
 
+const squadText = (t) => {
+    if (!t.minPlayers && !t.maxPlayers) return null;
+    return t.minPlayers === t.maxPlayers || !t.maxPlayers ? `${t.minPlayers || t.maxPlayers} players` : `${t.minPlayers}–${t.maxPlayers} players`;
+};
+
+/** Back of a tournament card: prizes and the rules that come from the event's own settings. */
+const CardBack = ({ t, closed, backRef, onBack, onRegister }) => {
+    const rounds = bracketRounds(t.totalSlots);
+    const multiple = t.entryFee > 0 ? Math.floor(t.prizePool / t.entryFee) : 0;
+    const squad = squadText(t);
+    const rules = [
+        [Swords, `${t.format} matches${squad ? `, squads of ${squad}` : ''}`],
+        [GitBranch, t.totalSlots > 16
+            ? `${t.totalSlots} squads: groups first, then a round of 16 knockout`
+            : `Knockout bracket for ${t.totalSlots} squads, ${rounds} rounds to the final. Lose once and you're out`],
+        [Ticket, t.entryFee ? `${inr(t.entryFee)} entry per squad, paid online when you register` : 'Free entry, no payment needed'],
+        [Clock, t.deadline ? `Registration closes ${formatDay(t.deadline)}, ${formatTime(t.deadline)}` : 'Registration deadline set by the organiser'],
+        [MapPin, `Kick-off ${formatDay(t.kickoff)}${t.kickoff ? `, ${formatTime(t.kickoff)}` : ''} at ${t.location}`]
+    ];
+
+    return (
+        <div className="relative h-full flex flex-col p-5 gap-4">
+            <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <p className="text-[10px] font-black uppercase tracking-[0.25em] text-neon-yellow">Rules &amp; prizes</p>
+                    <h3 className="mt-1 text-lg font-black text-white leading-tight line-clamp-2">{t.name}</h3>
+                </div>
+                <button
+                    ref={backRef}
+                    type="button"
+                    onClick={onBack}
+                    aria-label="Back to event card"
+                    className="shrink-0 p-2.5 rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white hover:border-white/30 transition-colors"
+                >
+                    <RotateCcw className="w-4 h-4" />
+                </button>
+            </div>
+
+            <div className="rounded-2xl border border-neon-yellow/25 bg-gradient-to-br from-neon-yellow/[0.12] to-transparent p-4 flex items-center gap-4">
+                <span className="w-12 h-12 rounded-2xl bg-neon-yellow/15 border border-neon-yellow/30 flex items-center justify-center shrink-0">
+                    <Trophy className="w-6 h-6 text-neon-yellow drop-shadow-[0_0_10px_rgba(250,204,21,0.6)]" />
+                </span>
+                <div className="min-w-0">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">Champion takes</p>
+                    <p className="text-2xl font-black text-neon-yellow tabular-nums">{inr(t.prizePool)}</p>
+                    {multiple > 1 && <p className="text-[11px] text-slate-400">{multiple}× the entry fee</p>}
+                </div>
+            </div>
+
+            <ul className="space-y-2.5 text-xs text-slate-300">
+                {rules.map(([Icon, text]) => (
+                    <li key={text} className="flex gap-2.5"><Icon className="w-3.5 h-3.5 mt-0.5 shrink-0 text-neon-blue" /><span>{text}</span></li>
+                ))}
+            </ul>
+
+            <button
+                type="button"
+                onClick={() => onRegister(t.id)}
+                disabled={closed}
+                className={`mt-auto w-full py-3 rounded-xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${closed
+                    ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                    : 'bg-white text-black hover:bg-neon-green active:scale-[0.98]'}`}
+            >
+                {closed ? ctaLabel(t) : <>Register <ArrowRight className="w-4 h-4" /></>}
+            </button>
+        </div>
+    );
+};
+
 const TournamentCard = ({ t, index, onRegister, onBracket }) => {
     const closed = !isOpen(t);
+    const [flipped, setFlipped] = useState(false);
+    const flipRef = useRef(null);
+    const backRef = useRef(null);
+    const touched = useRef(false);
+
+    // Keep keyboard focus on the visible face after each flip
+    useEffect(() => {
+        if (!touched.current) return;
+        (flipped ? backRef : flipRef).current?.focus({ preventScroll: true });
+    }, [flipped]);
+    const flip = (next) => { touched.current = true; setFlipped(next); };
+
+    const face = 'h-full rounded-[1.75rem] overflow-hidden border bg-slate-900/60 backdrop-blur-md [grid-area:1/1] [backface-visibility:hidden] [-webkit-backface-visibility:hidden]';
+
     return (
         <motion.div {...reveal(index)} className="h-full">
-            <TiltCard max={5} scale={1.012} radius="1.75rem" className="h-full">
-                <article className={`group h-full flex flex-col rounded-[1.75rem] overflow-hidden border bg-slate-900/60 backdrop-blur-md transition-colors ${closed ? 'border-white/5' : 'border-white/10 hover:border-neon-green/30 hover:shadow-[0_0_30px_rgba(57,255,20,0.08)]'}`}>
+            <TiltCard max={flipped ? 0 : 5} scale={flipped ? 1 : 1.012} radius="1.75rem" className="h-full">
+                <div className="h-full" style={{ perspective: 1600 }}>
+                    <div
+                        className="grid h-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                        style={{ transformStyle: 'preserve-3d', transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
+                    >
+                <article
+                    inert={flipped}
+                    aria-hidden={flipped || undefined}
+                    className={`group ${face} flex flex-col transition-colors ${closed ? 'border-white/5' : 'border-white/10 hover:border-neon-green/30 hover:shadow-[0_0_30px_rgba(57,255,20,0.08)]'}`}
+                >
                     <div className="relative h-44 overflow-hidden">
                         <img src={t.image} alt="" loading="lazy" className={`w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 ${t.status === 'Completed' ? 'grayscale opacity-60' : ''}`} />
                         <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent" />
@@ -98,6 +202,16 @@ const TournamentCard = ({ t, index, onRegister, onBracket }) => {
                                 <p className="text-sm font-black text-white">{t.entryFee ? inr(t.entryFee) : 'Free'}</p>
                             </div>
                             <button
+                                ref={flipRef}
+                                type="button"
+                                onClick={() => flip(true)}
+                                aria-label={`Rules and prizes for ${t.name}`}
+                                title="Rules & prizes"
+                                className="group/flip p-3 rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-neon-yellow hover:border-neon-yellow/40 transition-colors"
+                            >
+                                <ScrollText className="w-4 h-4 transition-transform duration-300 group-hover/flip:-rotate-12" />
+                            </button>
+                            <button
                                 type="button"
                                 onClick={() => onBracket(t)}
                                 aria-label={`Preview bracket for ${t.name}`}
@@ -119,6 +233,20 @@ const TournamentCard = ({ t, index, onRegister, onBracket }) => {
                         </div>
                     </div>
                 </article>
+
+                <section
+                    inert={!flipped}
+                    aria-hidden={!flipped || undefined}
+                    aria-label={`Rules and prizes for ${t.name}`}
+                    onKeyDown={(e) => { if (e.key === 'Escape') flip(false); }}
+                    className={`${face} relative border-neon-yellow/25 shadow-[0_0_40px_rgba(250,204,21,0.08)]`}
+                    style={{ transform: 'rotateY(180deg)' }}
+                >
+                    <div className="absolute -top-16 -right-16 w-48 h-48 bg-neon-yellow/10 rounded-full blur-3xl pointer-events-none" />
+                    <CardBack t={t} closed={closed} backRef={backRef} onBack={() => flip(false)} onRegister={onRegister} />
+                </section>
+                    </div>
+                </div>
             </TiltCard>
         </motion.div>
     );
@@ -333,9 +461,9 @@ export default function Tournament() {
             <Header />
 
             <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-12 flex-grow w-full">
-                {/* Hero */}
-                <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-10">
-                    <div>
+                {/* Hero: copy and stats, with a 3D trophy beside them on large screens */}
+                <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_440px] gap-8 lg:gap-6 items-center mb-10">
+                    <div className="min-w-0">
                         <motion.p initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.6 }} className="flex items-center gap-3 mb-4">
                             <span className="p-2 bg-neon-yellow/10 rounded-lg border border-neon-yellow/20 text-neon-yellow"><Trophy className="w-5 h-5" /></span>
                             <span className="text-neon-yellow font-bold tracking-[0.2em] uppercase text-xs sm:text-sm">Compete &amp; conquer</span>
@@ -347,9 +475,8 @@ export default function Tournament() {
                             </span>
                         </motion.h1>
                         <p className="mt-4 text-slate-400 max-w-lg">Enter the city's fiercest tournaments, build your squad and fight for the prize pool.</p>
-                    </div>
 
-                    <div className="grid grid-cols-3 gap-3 sm:gap-4 lg:min-w-[460px]">
+                    <div className="mt-8 grid grid-cols-3 gap-3 sm:gap-4 max-w-[600px]">
                         {[
                             ['Prize money up for grabs', stats.prize, (n) => inr(n), 'text-neon-yellow', Ticket],
                             ['Squads registered', stats.squads, (n) => n.toLocaleString('en-IN'), 'text-neon-blue', Users],
@@ -361,6 +488,12 @@ export default function Tournament() {
                                 <p className="mt-1 text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-slate-500 leading-tight">{label}</p>
                             </div>
                         ))}
+                    </div>
+                    </div>
+
+                    <div className="relative hidden lg:block h-[380px] xl:h-[420px] -my-4">
+                        <div className="absolute inset-x-8 bottom-6 h-24 bg-neon-yellow/10 rounded-full blur-3xl pointer-events-none" />
+                        <Lazy3D load={loadTrophy} smallScreen="(max-width: 1023px)" fallback={<TrophyStill />} />
                     </div>
                 </div>
 

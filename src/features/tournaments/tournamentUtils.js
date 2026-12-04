@@ -55,6 +55,9 @@ export const STATUS_STYLE = {
 
 export const isOpen = (t) => t.status === 'Open' || t.status === 'Filling Fast';
 
+/** Knockout rounds to the final, matching BracketPreview (more than 16 squads play groups into a round of 16). */
+export const bracketRounds = (total) => Math.log2(Math.max(2 ** Math.ceil(Math.log2(Math.min(Math.max(total, 2), 16))), 4));
+
 /** Maps an API tournament to what the pages render. The API's computed state wins over local guesses. */
 export const toTournament = (t) => {
     const total = Number(t.totalSlots || 0);
@@ -82,6 +85,9 @@ export const toTournament = (t) => {
         prizePool: Number(t.prizePool || 0),
         entryFee: Number(t.entryFee || 0),
         format: t.teamSize ? `${t.teamSize}v${t.teamSize}` : (t.format || 'Open'),
+        teamSize: Number(t.teamSize || 0),
+        minPlayers: Number(t.minPlayers || 0),
+        maxPlayers: Number(t.maxPlayers || 0),
         totalSlots: total,
         registered,
         slotsLeft,

@@ -12,6 +12,7 @@ import apiClient from '../utils/apiClient';
 import { toTournament, inr, formatDay, formatTime, isOpen } from '../features/tournaments/tournamentUtils';
 import SlotsMeter from '../features/tournaments/SlotsMeter';
 import { useNow, shortLeft } from '../features/tournaments/Countdown';
+import Jersey from '../features/tournaments/Jersey';
 
 const STEPS = [
     { key: 'team', label: 'Team', hint: 'Name and captain' },
@@ -452,9 +453,8 @@ className="relative bg-slate-900/80 backdrop-blur-xl border border-white/10 roun
                                             return (
                                                 <li key={index}>
                                                     <div className="flex items-center gap-2.5">
-                                                        <span className={`relative w-10 h-11 rounded-lg flex items-center justify-center text-sm font-black shrink-0 border ${starter ? 'bg-neon-yellow/10 border-neon-yellow/30 text-neon-yellow' : 'bg-neon-blue/10 border-neon-blue/30 text-neon-blue'}`} aria-hidden>
-                                                            {index + 1}
-                                                            {index === 0 && captainPlays && <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-white text-black text-[9px] font-black flex items-center justify-center">C</span>}
+                                                        <span key={player.trim() ? 'kit-on' : 'kit-off'} className="shrink-0 motion-safe:[animation:jersey-pop_0.45s_cubic-bezier(0.22,1,0.36,1)]">
+                                                            <Jersey number={index + 1} kind={starter ? 'starter' : 'sub'} filled={Boolean(player.trim())} captain={index === 0 && captainPlays} className="w-11 h-11" />
                                                         </span>
                                                         <label htmlFor={`player${index}`} className="sr-only">Player {index + 1} ({starter ? 'starter' : 'sub'})</label>
                                                         <input
@@ -525,14 +525,21 @@ className="relative bg-slate-900/80 backdrop-blur-xl border border-white/10 roun
                                             <h2 className="text-[10px] font-black uppercase tracking-widest text-slate-500">Squad · {count} players</h2>
                                             <button type="button" onClick={() => goTo(1)} className="flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-white"><Pencil className="w-3.5 h-3.5" />Edit</button>
                                         </div>
-                                        <ul className="flex flex-wrap gap-2">
-                                            {formData.players.map((p, i) => (
-                                                <li key={i} className={`flex items-center gap-2 pl-1 pr-3 py-1 rounded-full border text-sm ${i < t.teamSize ? 'border-neon-yellow/25 bg-neon-yellow/5' : 'border-neon-blue/25 bg-neon-blue/5'}`}>
-                                                    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black ${i < t.teamSize ? 'bg-neon-yellow text-black' : 'bg-neon-blue text-black'}`}>{i + 1}</span>
-                                                    <span className="text-white font-medium">{p}</span>
-                                                    {i === 0 && captainPlays && <span className="text-[9px] font-black text-slate-400">(C)</span>}
-                                                </li>
-                                            ))}
+                                        <ul className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+                                            {formData.players.map((p, i) => {
+                                                const starter = i < t.teamSize;
+                                                return (
+                                                    <li
+                                                        key={i}
+                                                        className={`group rounded-2xl border px-2 pt-3 pb-2.5 text-center motion-safe:[animation:jersey-in_0.45s_cubic-bezier(0.22,1,0.36,1)_backwards] ${starter ? 'border-neon-yellow/20 bg-gradient-to-b from-neon-yellow/[0.08] to-transparent' : 'border-neon-blue/20 bg-gradient-to-b from-neon-blue/[0.08] to-transparent'}`}
+                                                        style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }}
+                                                    >
+                                                        <Jersey number={i + 1} name={p} kind={starter ? 'starter' : 'sub'} captain={i === 0 && captainPlays} className="w-full max-w-[84px] mx-auto aspect-square drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:-translate-y-1 group-hover:-rotate-3" />
+                                                        <p className="mt-1.5 text-xs font-bold text-white truncate">{p}{i === 0 && captainPlays ? ' (C)' : ''}</p>
+                                                        <p className={`text-[9px] font-black uppercase tracking-widest ${starter ? 'text-neon-yellow/80' : 'text-neon-blue/80'}`}>{starter ? 'Starter' : 'Sub'}</p>
+                                                    </li>
+                                                );
+                                            })}
                                         </ul>
                                     </section>
 

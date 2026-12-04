@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Crown, Medal, Trophy, User } from 'lucide-react';
 import apiClient from '../../utils/apiClient';
 import CountUp from '../../components/fx/CountUp';
+import TiltCard from '../../components/fx/TiltCard';
 import { tierFor, nextTier, tierProgress, TIER_STYLE, positionCode } from '../profile/tiers';
 import userAvatarImg from '../../assets/images/common/user-avatar.jpg';
 
@@ -43,9 +44,12 @@ const PodiumSpot = ({ player, place, isMe, delay }) => {
             className="flex-1 min-w-0 flex flex-col items-center"
             aria-label={`Rank ${place.rank}: ${fullName(player)}, ${tier.name}, ${player.xp} XP`}
         >
-            {/* Mini player card in the player's tier colours */}
+            {/* Mini player card in the player's tier colours. It tilts toward the pointer (desktop only),
+                and the champion's card floats gently. */}
+            <div className={`w-full max-w-[170px] ${first ? 'sm:-mb-1 motion-safe:[animation:float-y_4s_ease-in-out_infinite]' : ''}`}>
+            <TiltCard max={16} scale={1.06} glareOpacity={0.28} radius="1rem">
             <div
-                className={`relative w-full max-w-[170px] rounded-2xl p-[1.5px] ${first ? 'sm:-mb-1' : ''}`}
+                className="relative w-full rounded-2xl p-[1.5px] transition-shadow duration-300"
                 style={{ background: `linear-gradient(160deg, ${style.accent}, transparent 60%)`, boxShadow: `0 0 ${first ? 40 : 24}px ${style.glow}` }}
             >
                 <div className="relative rounded-[15px] overflow-hidden px-2 sm:px-3 pt-4 pb-3 text-center" style={{ background: style.face }}>
@@ -65,6 +69,8 @@ const PodiumSpot = ({ player, place, isMe, delay }) => {
                         {isMe && <span className="absolute -top-3 -right-1 px-1.5 py-0.5 rounded bg-white text-black text-[8px] font-black uppercase">You</span>}
                     </div>
                 </div>
+            </div>
+            </TiltCard>
             </div>
 
             {/* Plinth */}
