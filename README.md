@@ -22,7 +22,7 @@ A responsive turf booking platform for athletes, venue partners and admins, buil
 
 ## 📖 Overview
 
-TurfX connects athletes with sports venues. Players find a turf, pick a court and time, pay securely with Razorpay and get a QR entry pass. Venue partners list turfs, manage bookings and track revenue, and admins keep the platform healthy. Beyond booking, the **Arena Pro** suite adds a tactics board, a match score ledger and a live captains' draft room for game day.
+TurfX connects athletes with sports venues. Players find a turf, pick a court and time, pay securely with Razorpay and get a QR entry pass. Venue partners list turfs, run their day from a schedule and a gate scanner, host knockout tournaments and track revenue, and admins keep the platform healthy. Beyond booking, the **Arena Pro** suite adds a tactics board, a match score ledger and a live captains' draft room for game day. The whole site works in **light and dark mode** and on phones.
 
 > This is the web client. The REST API lives in **[Mern-Backend](https://github.com/SafdarAliRajpura/Mern-Backend)**.
 
@@ -34,8 +34,12 @@ TurfX connects athletes with sports venues. Players find a turf, pick a court an
 - **Book in seconds**: browse the venue's photo gallery, pick a court, date and slot, see weekend and peak-hour pricing in a sticky summary, and pay with Razorpay
 - **Live availability**: taken and past slots are blocked, and your slot is held for 15 minutes while you pay
 - **My Bookings as match tickets**: upcoming and past games with venue photos, kick-off, court and price. Flip a confirmed ticket to show its QR entry pass, or download it as a PDF
+- **Cancel with a clear refund**: see exactly what you'll get back before you confirm (a full refund up to 24 hours before the slot, half after that), and the refund goes back through Razorpay
+- **Forgot your password?** Get a reset link by email and choose a new one
 - **Player card profile**: a collectible card styled by your skill tier, with an overall rating earned from XP, a holographic tilt and career stats on the back, plus a Rookie-to-Legend career path and a badge cabinet
 - **Tournaments**: a featured event with a live countdown to the registration deadline, slots-filled meters and a knockout bracket preview showing registered squads, open slots and byes
+- **Live brackets**: once the draw is made, the bracket animates in with scores, winners moving on and the champion. Your team is marked "You", your next match is highlighted, and a card tells you who you play next (or how far you got). Cards show when an event is Live and who won it, and notifications open the bracket directly
+- **Light and dark mode**: switch from the header with a floodlight animation; your choice is remembered
 - **Squad builder**: register in three steps (team, roster, review) with starters and subs, captain auto-fill and checks at every step, then pay the entry fee with Razorpay
 - **Community**: a Hall of Fame podium of player cards in each player's tier colours, discussions with topic filters and shareable links, and local meetups
 
@@ -45,10 +49,14 @@ TurfX connects athletes with sports venues. Players find a turf, pick a court an
 - **Draft Room**: a 3D coin toss, snake or alternate captain drafts with a turn clock, and one-click auto-balanced teams
 
 ### 🏢 For venue partners
-- Dashboard with revenue, occupancy and player analytics
-- Add turfs with multiple courts, operating slots, galleries, and weekend or peak pricing
-- Manage bookings, record offline bookings and **scan QR passes** at the gate
-- Host tournaments and view team rosters
+- **Today-first dashboard**: today's bookings and earnings, who's arriving next and any no-shows
+- **Analytics** over 30 days, 90 days, 12 months or all time: revenue and payout, occupancy, a busy-hours heatmap and per-venue and per-court figures, compared with the period before. Export to **CSV** or print a clean **PDF** report
+- Add turfs with multiple courts, operating slots, galleries, and weekend or peak pricing. Photos are shrunk in the browser before upload
+- **Day schedule**: a court-by-time grid for each venue, where you add walk-ins, block slots and mark players as arrived
+- **Bookings**: search and filter every booking; cancelling one asks for a reason and refunds the player in full
+- **Gate scanner** built for phones: scan the QR pass with the camera or type the pass code, and see today's arrivals
+- **Tournaments**: host events, view rosters, cancel with refunds, and run a **knockout bracket**: make the draw (random or seeded by hand, with a live preview), tap a match to enter its score, pick who went through on a tie, and crown the champion
+- The partner panel works on phones, with a slide-out menu and search
 
 ### 🛡️ For admins
 - Approve new venue listings and partner applications
@@ -96,6 +104,7 @@ TurfX connects athletes with sports venues. Players find a turf, pick a court an
 | Charts | Recharts |
 | Payments | Razorpay Checkout |
 | Tickets and QR | qrcode.react, react-zxing (scanner), jsPDF, html2canvas |
+| Theming | Tailwind colours mapped to CSS variables, switched by `data-theme` on `<html>` |
 | Tooling | Create React App, PostCSS, Autoprefixer |
 
 ### Design patterns
@@ -108,9 +117,13 @@ The Arena Pro features use classic design patterns to keep the game logic modula
 | **State** | Draft room flow: setup → coin toss → drafting → complete (`features/draft/patterns`) |
 | **Memento** | Undo/redo on the tactics board (`features/tactics/patterns`) |
 
+### Light and dark mode
+
+The site was designed dark-first, so its classes say `bg-slate-950`, `text-white` and so on. Instead of writing a light version of every class, `tailwind.config.js` points those colours at CSS variables that change with the theme: the slate greys flip, white and black swap, and bright accents get a little darker so they stay readable on white. `pure-white` and `pure-black` never change, and anything inside a `keep-dark` element (text over photos, 3D scenes, QR codes) always uses the dark colours. The site starts in dark mode; `context/ThemeContext.jsx` switches the theme and remembers the choice.
+
 ### Performance
 
-The heavy visuals only load where they are used, so the main bundle stays at about 138 kB gzipped:
+The heavy visuals only load where they are used, so the main bundle stays at about 140 kB gzipped:
 
 - **3D hero**: three.js is downloaded only on desktop, once the page is idle. Phones, tablets, browsers without WebGL and people who prefer reduced motion get a lightweight fallback instead.
 - **Maps**: Leaflet loads only when you open the Split or Map view, so the default venue grid never downloads it.
@@ -163,23 +176,23 @@ src/
 │   ├── common/          # Header, footer, shared layout
 │   ├── fx/              # Tilt cards, count-up numbers, on-demand 3D loader
 │   └── ui/              # Toasts and reusable UI pieces
-├── context/             # Notification context
+├── context/             # Notifications and the light/dark theme
 ├── features/
 │   ├── admin/           # Admin dashboard, venues, users, bookings, inquiries
-│   ├── partner/         # Partner dashboard, turfs, bookings, QR scanner, analytics
+│   ├── partner/         # Partner dashboard, turfs, schedule, bookings, gate scanner, analytics, bracket manager
 │   ├── auth/            # Login and registration
 │   ├── home/            # 3D particle hero (three.js / React Three Fiber)
 │   ├── venues/          # Venue map with price pins and clustering
 │   ├── booking/         # Booking page: gallery, court, date and slot pickers, summary, ticket
 │   ├── bookings/        # Flip match tickets for My Bookings
 │   ├── profile/         # Player card and skill tiers
-│   ├── tournaments/     # Countdown, slots meter, bracket preview
+│   ├── tournaments/     # Countdown, slots meter, bracket preview and the live bracket
 │   ├── community/       # Leaderboard podium and discussion cards
 │   ├── draft/           # Draft Room (State and Strategy patterns)
 │   ├── scorecard/       # Score Ledger (Strategy and Factory patterns)
 │   └── tactics/         # Tactical Playbook (Strategy and Memento patterns)
 ├── pages/               # Home, venues, booking, tournaments, community, profile
-├── utils/               # API client, booking price helpers
+├── utils/               # API client, booking price helpers, photo compression
 └── config.js            # API base URL configuration
 ```
 
