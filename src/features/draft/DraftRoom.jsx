@@ -18,6 +18,7 @@ import CoinTossModal from './components/CoinTossModal';
 import PlayerPoolDrawer from './components/PlayerPoolDrawer';
 import DraftRosterBoard from './components/DraftRosterBoard';
 import DraftPosterModal from './components/DraftPosterModal';
+import PackReveal from './components/PackReveal';
 
 export default function DraftRoom() {
     const { bookingId } = useParams();
@@ -71,6 +72,7 @@ export default function DraftRoom() {
 
     // Modals & Notifications
     const [isPosterOpen, setIsPosterOpen] = useState(false);
+    const [reveal, setReveal] = useState(null); // the pick currently being revealed
     const [toast, setToast] = useState({ message: null, type: 'info' });
 
     // Pre-fill booking metadata if URL contains bookingId
@@ -126,6 +128,7 @@ export default function DraftRoom() {
 
         const nextPickCount = pickHistory.length + 1;
         setPickHistory(prev => [...prev, { player: player.name, captain: activeCaptain }]);
+        setReveal({ key: `${Date.now()}-${nextPickCount}`, player, team: activeCaptain, pickNo: nextPickCount, round: pickedRound });
 
         // Check if draft is finished
         if (updatedPool.length === 0) {
@@ -655,6 +658,14 @@ export default function DraftRoom() {
                 teamBName={teamBName}
                 teamA={teamA}
                 teamB={teamB}
+            />
+
+            {/* Pack-reveal card for each pick */}
+            <PackReveal
+                reveal={reveal}
+                teamAName={teamAName}
+                teamBName={teamBName}
+                onDone={() => setReveal(null)}
             />
 
             {/* Toast Notifications */}
