@@ -1,13 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, Plus, MapPin, Calendar, Users, IndianRupee, Clock, X, Trash2, Edit, CheckCircle, Upload, Image as ImageIcon, Loader2, User as UserIcon, AlertTriangle, Ban } from 'lucide-react';
+import { Trophy, Plus, MapPin, Calendar, Users, IndianRupee, Clock, X, Trash2, Edit, CheckCircle, Upload, Image as ImageIcon, Loader2, User as UserIcon, AlertTriangle, Ban, GitBranch, Crown } from 'lucide-react';
 import Toast from '../../../components/ui/Toast';
 import apiClient from '../../../utils/apiClient';
 import { compressImage } from '../../../utils/imageCompress';
+import BracketManager from '../components/BracketManager';
+import { hasDraw } from '../../tournaments/bracketUtils';
 
 const shownStatus = (t) => t.computedStatus || t.status;
 
-const TournamentCard = ({ tournament, onEdit, onDelete, onCancel, index, onViewRoster }) => (
+const TournamentCard = ({ tournament, onEdit, onDelete, onCancel, index, onViewRoster, onBracket }) => (
     <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -28,7 +30,7 @@ const TournamentCard = ({ tournament, onEdit, onDelete, onCancel, index, onViewR
                     shownStatus(tournament) === 'Cancelled' ? 'bg-red-500/20 text-red-300 border-red-500/30' :
                     'bg-slate-500/20 text-slate-300 border-slate-500/30'
                 }`}>
-                    {shownStatus(tournament)}
+                    {shownStatus(tournament) === 'Ongoing' ? 'Live' : shownStatus(tournament)}
                 </span>
             </div>
             <div className="absolute bottom-4 left-4 z-20">
@@ -45,6 +47,13 @@ const TournamentCard = ({ tournament, onEdit, onDelete, onCancel, index, onViewR
             </h3>
             
             <div className="space-y-3 mb-6">
+                {tournament.bracket?.champion?.name && (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-neon-yellow/10 border border-neon-yellow/30 text-sm">
+                        <Crown className="w-4 h-4 text-neon-yellow shrink-0" />
+                        <span className="text-slate-400 shrink-0">Champions</span>
+                        <span className="font-black text-white truncate">{tournament.bracket.champion.name}</span>
+                    </div>
+                )}
                 <div className="flex items-center gap-2 text-slate-400 text-sm">
                     <MapPin className="w-4 h-4 text-neon-purple flex-shrink-0" />
                     <span className="truncate">{tournament.location}</span>
@@ -76,6 +85,16 @@ const TournamentCard = ({ tournament, onEdit, onDelete, onCancel, index, onViewR
                     >
                         <Users className="w-3.5 h-3.5" /> Roster
                     </button>
+                    {shownStatus(tournament) !== 'Cancelled' && (
+                        <button
+                            onClick={() => onBracket(tournament)}
+                            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl transition-all text-[10px] font-black uppercase tracking-widest border ${hasDraw(tournament)
+                                ? 'bg-neon-purple/15 text-neon-purple border-neon-purple/30 hover:bg-neon-purple/25'
+                                : 'bg-white/5 text-slate-400 hover:text-neon-purple hover:bg-neon-purple/20 border-white/5'}`}
+                        >
+                            <GitBranch className="w-3.5 h-3.5" /> {hasDraw(tournament) ? 'Bracket' : 'Draw'}
+                        </button>
+                    )}
                 </div>
                 <div className="flex gap-2">
                     {shownStatus(tournament) !== 'Cancelled' && (
@@ -129,6 +148,12 @@ export default function Tournaments() {
     const [removeMode, setRemoveMode] = useState('delete');
     const [cancelReason, setCancelReason] = useState('');
     const [toast, setToast] = useState({ message: null, type: 'info' });
+    const [bracketFor, setBracketFor] = useState(null);
+    const closeBracket = useCallback(() => setBracketFor(null), []);
+    // Keep the cards in step with what the bracket screen saved
+    const bracketChanged = useCallback((next) => {
+        setTournaments((list) => list.map((x) => (x._id === next._id ? { ...x, ...next } : x)));
+    }, []);
     
     const initialFormState = {
         name: '', description: '', category: '', location: '',
@@ -375,6 +400,7 @@ export default function Tournaments() {
                             onCancel={handleCancel}
                             onEdit={openEditModal} 
                             onViewRoster={handleViewRoster}
+                            onBracket={setBracketFor}
                         />
                     ))}
                 </div>
@@ -679,6 +705,10 @@ export default function Tournaments() {
                         </motion.div>
                     </div>
                 )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+                {bracketFor && <BracketManager tournament={bracketFor} onClose={closeBracket} onChanged={bracketChanged} />}
             </AnimatePresence>
 
             <Toast

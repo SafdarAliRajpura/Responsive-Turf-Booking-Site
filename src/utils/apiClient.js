@@ -38,7 +38,10 @@ apiClient.interceptors.response.use(
             console.warn('Session expired. Logging out gracefully.');
             localStorage.removeItem('token');
             localStorage.removeItem('user');
-            
+
+            // Optional extras on public pages (e.g. highlighting your team) shouldn't send you to log in
+            if (error.config && error.config.skipAuthRedirect) return Promise.reject(error);
+
             // Redirect smoothly to login depending on paths
             if (window.location.pathname.startsWith('/partner') && window.location.pathname !== '/partner/login') {
                 window.location.href = '/partner/login';
