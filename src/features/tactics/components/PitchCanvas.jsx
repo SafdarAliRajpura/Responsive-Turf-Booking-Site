@@ -321,7 +321,7 @@ export default function PitchCanvas({
                     transition={{ duration: TILT_MS / 1000, ease: EASE }}
                     onAnimationComplete={() => { if (!tilted) setIn3d(false); }}
                     style={{ transformStyle: in3d ? 'preserve-3d' : 'flat', transformOrigin: '50% 50%' }}
-                    className={`relative w-full ${sport === 'Cricket' ? 'aspect-square' : 'aspect-[3/4] sm:aspect-[4/5] md:aspect-[3/4]'} rounded-[2.5rem] border-2 border-emerald-500/20 shadow-[0_20px_80px_rgba(0,0,0,0.8)]`}
+                    className={`keep-dark relative w-full ${sport === 'Cricket' ? 'aspect-square' : 'aspect-[3/4] sm:aspect-[4/5] md:aspect-[3/4]'} rounded-[2.5rem] border-2 border-emerald-500/20 shadow-[0_20px_80px_rgba(0,0,0,0.8)]`}
                 >
                 {/* Ground: grass, markings and arrows, clipped to the rounded pitch */}
                 <div className="absolute inset-0 rounded-[2.4rem] overflow-hidden bg-gradient-to-b from-slate-950 via-emerald-950/40 to-slate-950 shadow-[inset_0_0_100px_rgba(16,185,129,0.08)] pointer-events-none">

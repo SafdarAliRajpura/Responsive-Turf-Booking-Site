@@ -74,7 +74,7 @@ export default function MatchPosterModal({ isOpen, onClose, scorecard }) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/90 backdrop-blur-xl overflow-y-auto"
+                className="keep-dark fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/90 backdrop-blur-xl overflow-y-auto"
                 onClick={onClose}
             >
                 <motion.div

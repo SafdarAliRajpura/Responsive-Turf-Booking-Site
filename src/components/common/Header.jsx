@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import userAvatarImg from '../../assets/images/common/user-avatar.jpg';
 import NotificationDropdown from './NotificationDropdown';
+import ThemeToggle from './ThemeToggle';
 import apiClient from '../../utils/apiClient';
 
 const NAV_LINKS = [
@@ -424,6 +425,7 @@ const Header = () => {
                 </div>
 
                 <div className="flex items-center gap-4">
+                    <ThemeToggle />
                     <NotificationDropdown color="neon-green" />
 
                     <div className="relative" {...account.wrapper}>
