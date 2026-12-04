@@ -3,7 +3,7 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     LayoutDashboard, MapPin, Calendar, Settings,
-    LogOut, Bell, Search, Briefcase, Plus, TrendingUp, Trophy, Maximize
+    LogOut, Bell, Search, Briefcase, Plus, TrendingUp, Trophy, Maximize, LayoutGrid
 } from 'lucide-react';
 import NotificationDropdown from '../../../components/common/NotificationDropdown';
 import apiClient from '../../../utils/apiClient';
@@ -96,6 +96,7 @@ export default function PartnerLayout() {
     const sidebarItems = [
         { icon: LayoutDashboard, label: 'Dashboard', path: '/partner/dashboard' },
         { icon: MapPin, label: 'My Turfs', path: '/partner/turfs' },
+        { icon: LayoutGrid, label: 'Schedule', path: '/partner/schedule' },
         { icon: Calendar, label: 'Bookings', path: '/partner/bookings' },
         { icon: Maximize, label: 'Entry Scanner', path: '/partner/scanner' },
         { icon: Trophy, label: 'Tournaments', path: '/partner/tournaments' },
