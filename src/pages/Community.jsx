@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useSearchParams } from 'react-router-dom';
 import {
-    MessageSquare, Calendar, Heart, MessageCircle, Plus, X, Send, MapPin, Users,
+    MessageSquare, Calendar, MessageCircle, Plus, X, Send, MapPin, Users,
     ChevronDown, ArrowDown, Zap, Flame, Clock
 } from 'lucide-react';
 import { TypeAnimation } from 'react-type-animation';
@@ -16,6 +16,25 @@ import userAvatarImg from '../assets/images/common/user-avatar.jpg';
 import apiClient from '../utils/apiClient';
 import LeaderboardPodium, { TierChip } from '../features/community/LeaderboardPodium';
 import DiscussionCard, { CATEGORY_STYLE, categoryStyle, timeAgo } from '../features/community/DiscussionCard';
+import ActivityTicker from '../features/community/ActivityTicker';
+import { useLikeBurst, LikeHeart, LikeCount } from '../features/community/LikeHeart';
+
+const FEED_REFRESH_MS = 60000;
+
+const ThreadLike = ({ liked, count, onLike }) => {
+    const { burst, press } = useLikeBurst(liked);
+    return (
+        <button
+            type="button"
+            onClick={() => { press(); onLike(); }}
+            aria-pressed={liked}
+            aria-label={`${liked ? 'Unlike' : 'Like'} this discussion (${count} likes)`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl border font-bold transition-[color,background-color,border-color,transform] active:scale-90 ${liked ? 'text-neon-pink border-neon-pink/40 bg-neon-pink/10' : 'text-slate-400 border-white/10 hover:text-neon-pink'}`}
+        >
+            <LikeHeart liked={liked} burst={burst} className="w-5 h-5" /> <LikeCount count={count} />
+        </button>
+    );
+};
 
 const CATEGORIES = Object.keys(CATEGORY_STYLE);
 const XP_RULES = [
@@ -75,6 +94,23 @@ export default function Community() {
         fetchData();
     }, [fetchData]);
 
+    // Just the feed (discussions and meetups), for likes and the live activity strip
+    const refreshFeed = useCallback(async () => {
+        try {
+            const [discRes, eventRes] = await Promise.all([apiClient.get('/community/discussions'), apiClient.get('/community/events')]);
+            if (Array.isArray(discRes.data)) setDiscussions(discRes.data);
+            if (Array.isArray(eventRes.data)) setEvents(eventRes.data);
+        } catch (err) {
+            console.error('Feed refresh failed:', err);
+        }
+    }, []);
+
+    // Keep the activity strip current while the tab is visible
+    useEffect(() => {
+        const id = setInterval(() => { if (document.visibilityState === 'visible') refreshFeed(); }, FEED_REFRESH_MS);
+        return () => clearInterval(id);
+    }, [refreshFeed]);
+
     // Shared links open the thread straight away: /community?post=<id>
     const sharedId = searchParams.get('post');
     useEffect(() => {
@@ -128,14 +164,21 @@ export default function Community() {
         }
     };
 
+    // Likes show straight away; the server's answer then confirms (or corrects) them
     const handleLike = async (id) => {
         if (!user) return setToast({ message: 'Please login first.', type: 'error' });
+        setDiscussions((prev) => prev.map((d) => {
+            if (d._id !== id) return d;
+            const likes = d.likes || [];
+            return { ...d, likes: likes.some((l) => sameId(l, user._id)) ? likes.filter((l) => !sameId(l, user._id)) : [...likes, user._id] };
+        }));
         try {
             await apiClient.put(`/community/discussions/${id}/like`);
-            fetchData();
         } catch (err) {
             console.error('Like error:', err);
+            setToast({ message: 'Could not save your like.', type: 'error' });
         }
+        refreshFeed();
     };
 
     const handleComment = async (id) => {
@@ -350,6 +393,14 @@ export default function Community() {
                     </motion.div>
                 </div>
 
+                {/* Live activity strip */}
+                <ActivityTicker
+                    discussions={discussions}
+                    events={events}
+                    onOpenPost={setSelectedDiscussion}
+                    onOpenEvents={() => { setActiveTab('Events'); scrollToFeed(); }}
+                />
+
                 {/* Leaderboard podium */}
                 <LeaderboardPodium meId={user?._id} />
 
@@ -561,14 +612,11 @@ export default function Community() {
                                     </div>
                                     <p className="text-lg text-slate-300 leading-relaxed mb-8 whitespace-pre-line">{selectedDiscussion.content}</p>
                                     <div className="flex items-center gap-3 py-4 border-y border-white/5 mb-8">
-                                        <button
-                                            type="button"
-                                            onClick={() => handleLike(selectedDiscussion._id)}
-                                            aria-pressed={isLiked(selectedDiscussion)}
-                                            className={`flex items-center gap-2 px-4 py-2 rounded-xl border font-bold transition-colors ${isLiked(selectedDiscussion) ? 'text-neon-pink border-neon-pink/40 bg-neon-pink/10' : 'text-slate-400 border-white/10 hover:text-neon-pink'}`}
-                                        >
-                                            <Heart className={`w-5 h-5 ${isLiked(selectedDiscussion) ? 'fill-current' : ''}`} /> {selectedDiscussion.likes.length}
-                                        </button>
+                                        <ThreadLike
+                                            liked={isLiked(selectedDiscussion)}
+                                            count={selectedDiscussion.likes.length}
+                                            onLike={() => handleLike(selectedDiscussion._id)}
+                                        />
                                         <span className="flex items-center gap-2 px-2 text-slate-400 font-bold"><MessageSquare className="w-5 h-5 text-neon-blue" /> {selectedDiscussion.comments.length} replies</span>
                                         <button type="button" onClick={() => handleShare(selectedDiscussion)} className="ml-auto px-4 py-2 rounded-xl border border-white/10 text-slate-300 hover:text-white text-sm font-bold">Share</button>
                                     </div>

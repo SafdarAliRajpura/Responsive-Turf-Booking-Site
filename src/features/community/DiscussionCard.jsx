@@ -1,7 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Heart, MessageCircle, Share2 } from 'lucide-react';
+import { MessageCircle, Share2 } from 'lucide-react';
 import { TierChip } from './LeaderboardPodium';
+import { useLikeBurst, LikeHeart, LikeCount } from './LikeHeart';
 import userAvatarImg from '../../assets/images/common/user-avatar.jpg';
 
 export const CATEGORY_STYLE = {
@@ -26,6 +27,7 @@ const authorName = (a) => [a?.first_name, a?.last_name].filter(Boolean).join(' '
 
 export default function DiscussionCard({ post, index, liked, onOpen, onLike, onShare }) {
     const cat = categoryStyle(post.category);
+    const { burst, press } = useLikeBurst(liked);
     const commenters = [];
     for (const c of [...(post.comments || [])].reverse()) {
         if (c.user?._id && !commenters.some((u) => u._id === c.user._id)) commenters.push(c.user);
@@ -35,13 +37,13 @@ export default function DiscussionCard({ post, index, liked, onOpen, onLike, onS
     const likeButton = (className) => (
         <button
             type="button"
-            onClick={() => onLike(post._id)}
+            onClick={() => { press(); onLike(post._id); }}
             aria-pressed={liked}
             aria-label={`${liked ? 'Unlike' : 'Like'} "${post.title}" (${post.likes.length} likes)`}
-            className={`relative z-10 flex items-center justify-center gap-1.5 rounded-2xl border font-black tabular-nums transition-colors ${liked ? 'text-neon-pink border-neon-pink/40 bg-neon-pink/10' : 'text-slate-400 border-white/10 bg-white/[0.03] hover:text-neon-pink hover:border-neon-pink/30'} ${className}`}
+            className={`relative z-10 flex items-center justify-center gap-1.5 rounded-2xl border font-black tabular-nums transition-[color,background-color,border-color,transform] active:scale-90 ${liked ? 'text-neon-pink border-neon-pink/40 bg-neon-pink/10 shadow-[0_0_18px_rgba(255,0,255,0.15)]' : 'text-slate-400 border-white/10 bg-white/[0.03] hover:text-neon-pink hover:border-neon-pink/30'} ${className}`}
         >
-            <Heart className={`w-4 h-4 ${liked ? 'fill-current' : ''}`} />
-            <span className="text-sm">{post.likes.length}</span>
+            <LikeHeart liked={liked} burst={burst} />
+            <LikeCount count={post.likes.length} className="text-sm" />
         </button>
     );
 
