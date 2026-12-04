@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Zap, Instagram, Twitter, Linkedin, Github, Send, Heart } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { CONTACT, directionsUrl } from '../../constants/contact';
 
 const Footer = () => {
     const navigate = useNavigate();
@@ -103,14 +104,13 @@ const Footer = () => {
                                 <div className="mt-1">
                                     <div className="w-2 h-2 rounded-full bg-neon-green animate-pulse" />
                                 </div>
-                                <p className="text-slate-400 text-sm">
-                                    123 Sports Avenue, <br />
-                                    Tech City, TC 90210
-                                </p>
+                                <a href={directionsUrl()} target="_blank" rel="noreferrer" className="text-slate-400 text-sm hover:text-white transition-colors">
+                                    {CONTACT.addressLines.map((line) => <span key={line} className="block">{line}</span>)}
+                                </a>
                             </div>
                             <div className="h-px bg-white/5" />
-                            <p className="text-slate-400 text-sm">support@turfx.com</p>
-                            <p className="text-neon-green font-bold">+1 (555) 123-4567</p>
+                            <a href={`mailto:${CONTACT.email}`} className="block text-slate-400 text-sm hover:text-white transition-colors">{CONTACT.email}</a>
+                            <a href={CONTACT.phoneHref} className="block text-neon-green font-bold hover:text-emerald-300 transition-colors">{CONTACT.phone}</a>
                         </div>
                     </div>
                 </div>

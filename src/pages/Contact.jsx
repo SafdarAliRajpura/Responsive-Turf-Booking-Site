@@ -1,18 +1,25 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Mail, Phone, MapPin, Send, MessageSquare, User, Globe, ArrowRight } from 'lucide-react';
+import { Mail, Phone, MapPin, Send, MessageSquare, User, Globe, ArrowRight, Navigation } from 'lucide-react';
 import Header from '../components/common/Header';
 import Footer from '../components/common/Footer';
 import Toast from '../components/ui/Toast';
 import apiClient from '../utils/apiClient';
+import { CONTACT, CONTACT_ADDRESS, directionsUrl } from '../constants/contact';
 
-const ContactInfoCard = ({ icon: Icon, title, value, link, delay }) => (
-    <motion.a
-        href={link}
+// Leaflet only downloads on this page, after the rest of it has rendered
+const HQMap = lazy(() => import('../features/contact/HQMap'));
+
+const ContactInfoCard = ({ icon: Icon, title, value, link, external, delay }) => {
+    const Tag = link ? motion.a : motion.div;
+    return (
+    <Tag
+        {...(link ? { href: link } : {})}
+        {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
         initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         transition={{ delay, duration: 0.5 }}
-        className="flex items-start gap-4 p-6 bg-slate-900/50 border border-white/5 rounded-2xl hover:bg-slate-900 hover:border-neon-green/30 transition-all group cursor-pointer"
+        className={`flex items-start gap-4 p-6 bg-slate-900/50 border border-white/5 rounded-2xl transition-all group ${link ? 'hover:bg-slate-900 hover:border-neon-green/30 cursor-pointer' : ''}`}
     >
         <div className="w-12 h-12 rounded-xl bg-neon-green/10 flex items-center justify-center text-neon-green group-hover:scale-110 transition-transform duration-300">
             <Icon className="w-6 h-6" />
@@ -21,8 +28,9 @@ const ContactInfoCard = ({ icon: Icon, title, value, link, delay }) => (
             <h3 className="text-white font-bold text-lg mb-1 group-hover:text-neon-green transition-colors">{title}</h3>
             <p className="text-slate-400 text-sm leading-relaxed">{value}</p>
         </div>
-    </motion.a>
-);
+    </Tag>
+    );
+};
 
 const InputField = ({ label, type = "text", placeholder, name, value, onChange, icon: Icon, textarea = false }) => (
     <div className="space-y-2 group">
@@ -207,50 +215,56 @@ export default function Contact() {
                                 <ContactInfoCard
                                     icon={Mail}
                                     title="Email Us"
-                                    value="support@turfbooking.com"
-                                    link="mailto:support@turfbooking.com"
+                                    value={CONTACT.email}
+                                    link={`mailto:${CONTACT.email}`}
                                     delay={0.5}
                                 />
                                 <ContactInfoCard
                                     icon={Phone}
                                     title="Call Us"
-                                    value="+91 98765 43210"
-                                    link="tel:+919876543210"
+                                    value={CONTACT.phone}
+                                    link={CONTACT.phoneHref}
                                     delay={0.6}
                                 />
                                 <ContactInfoCard
                                     icon={MapPin}
                                     title="Visit HQ"
-                                    value="123 Sports Complex, Andheri West, Mumbai, 400053"
-                                    link="#"
+                                    value={CONTACT_ADDRESS}
+                                    link={directionsUrl()}
+                                    external
                                     delay={0.7}
                                 />
                                 <ContactInfoCard
                                     icon={Globe}
                                     title="Socials"
-                                    value="@TurfBookingApp"
-                                    link="#"
+                                    value={CONTACT.social}
                                     delay={0.8}
                                 />
                             </motion.div>
 
-                            {/* Decorative Map Placeholder */}
+                            {/* Live map of HQ */}
                             <motion.div
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
+                                initial={{ opacity: 0, y: 20 }}
+                                animate={{ opacity: 1, y: 0 }}
                                 transition={{ delay: 0.9 }}
-                                className="bg-slate-900 border border-white/5 rounded-[2rem] overflow-hidden relative h-64 group"
+                                className="relative h-80 rounded-[2rem] overflow-hidden border border-white/10 bg-slate-900 shadow-2xl isolate"
                             >
-                                <div className="absolute inset-0 bg-[url('https://api.mapbox.com/styles/v1/mapbox/dark-v10/static/72.83,19.11,13,0/800x400@2x?access_token=pk.eyJ1IjoiZXhhbXBsZSIsImEiOiJjazl5b...')] bg-cover bg-center opacity-50 grayscale group-hover:grayscale-0 transition-all duration-700"></div>
-                                {/* Fallback/Overlay if no real map image */}
-                                <div className="absolute inset-0 bg-slate-900/40 flex items-center justify-center">
+                                <Suspense fallback={<div className="absolute inset-0 animate-pulse bg-slate-900" aria-hidden />}>
+                                    <HQMap />
+                                </Suspense>
+                                <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-slate-950/70 to-transparent z-[400]" aria-hidden />
+                                <div className="absolute left-4 bottom-4 right-16 sm:right-auto z-[500] max-w-xs rounded-2xl bg-slate-950/85 backdrop-blur-md border border-white/10 p-4 shadow-xl">
+                                    <p className="text-[10px] font-black uppercase tracking-[0.25em] text-neon-green mb-1">TurfX HQ</p>
+                                    <p className="text-sm text-slate-300 leading-snug mb-3">
+                                        {CONTACT.addressLines.map((line) => <span key={line} className="block">{line}</span>)}
+                                    </p>
                                     <a
-                                        href="https://maps.google.com"
+                                        href={directionsUrl()}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="px-6 py-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-full text-white text-sm font-bold hover:bg-white hover:text-black transition-all flex items-center gap-2"
+                                        className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-neon-green text-black text-xs font-black uppercase tracking-wider hover:bg-emerald-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                                     >
-                                        <MapPin className="w-4 h-4" /> View on Google Maps
+                                        <Navigation className="w-3.5 h-3.5" /> Get directions
                                     </a>
                                 </div>
                             </motion.div>
