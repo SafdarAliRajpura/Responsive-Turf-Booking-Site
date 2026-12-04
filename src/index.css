@@ -194,3 +194,10 @@
 .draft-row-new-a { animation: draft-row-glow-a 2.4s ease-out 0.55s both; }
 .draft-row-new-b { animation: draft-row-glow-b 2.4s ease-out 0.55s both; }
 @media (prefers-reduced-motion: reduce) { .draft-row-new-a, .draft-row-new-b { animation: none; } }
+
+/* Playbook move playback: the active run arrow flows toward its head, a press zone pulses */
+@keyframes tactic-run-flow { to { stroke-dashoffset: -20; } }
+.tactic-run-flow { animation: tactic-run-flow 0.5s linear infinite; }
+@keyframes tactic-press-pulse { 0%, 100% { fill-opacity: 0.22; stroke-width: 2.5; } 50% { fill-opacity: 0.55; stroke-width: 4; } }
+.tactic-press-pulse { animation: tactic-press-pulse 0.45s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { .tactic-run-flow, .tactic-press-pulse { animation: none; } }
