@@ -11,6 +11,7 @@ module.exports = {
                     blue: '#00f3ff',
                     pink: '#ff00ff',
                     yellow: '#fbff00',
+                    purple: '#a855f7', // used across the partner panel (matches its charts)
                 },
             },
             boxShadow: {

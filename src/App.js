@@ -16,6 +16,7 @@ const PartnerDashboard = lazy(() => import('./features/partner/pages/Dashboard')
 const PartnerTurfs = lazy(() => import('./features/partner/pages/Turfs'));
 const PartnerAddTurf = lazy(() => import('./features/partner/pages/AddTurf'));
 const PartnerBookings = lazy(() => import('./features/partner/pages/Bookings'));
+const PartnerSchedule = lazy(() => import('./features/partner/pages/Schedule'));
 const PartnerAnalytics = lazy(() => import('./features/partner/pages/Analytics'));
 const PartnerSettings = lazy(() => import('./features/partner/pages/Settings'));
 const PartnerTournaments = lazy(() => import('./features/partner/pages/Tournaments'));
@@ -94,6 +95,7 @@ function App() {
           <Route path="dashboard" element={<PartnerDashboard />} />
           <Route path="turfs" element={<PartnerTurfs />} />
           <Route path="turfs/add" element={<PartnerAddTurf />} />
+          <Route path="schedule" element={<PartnerSchedule />} />
           <Route path="bookings" element={<PartnerBookings />} />
           <Route path="analytics" element={<PartnerAnalytics />} />
           <Route path="tournaments" element={<PartnerTournaments />} />

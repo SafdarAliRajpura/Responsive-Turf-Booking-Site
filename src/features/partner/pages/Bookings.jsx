@@ -1,386 +1,312 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-    Search, Filter, Clock, User, CheckCircle, XCircle, 
-    Calendar as CalendarIcon, List, GripVertical, 
-    X, MapPin, IndianRupee, Target
-} from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Search, Download, RefreshCw, CalendarClock, IndianRupee } from 'lucide-react';
 import apiClient from '../../../utils/apiClient';
 import Toast from '../../../components/ui/Toast';
+import BookingPanel, { StatusBadge, priceNum, splitSlot } from '../components/BookingPanel';
 
-const STATUS_LABELS = { Pending: 'Awaiting payment', 'Refund Pending': 'Refund pending' };
+const PAGE = 60;
+const WHEN = [
+    { id: 'upcoming', label: 'Upcoming' },
+    { id: 'today', label: 'Today' },
+    { id: 'past', label: 'Past' },
+    { id: 'all', label: 'All dates' },
+    { id: 'date', label: 'Pick a date' }
+];
+const STATUS = [
+    { id: 'all', label: 'All' },
+    { id: 'booked', label: 'Booked' },
+    { id: 'played', label: 'Played' },
+    { id: 'noshow', label: 'No-shows' },
+    { id: 'cancelled', label: 'Cancelled' }
+];
+const CANCELLED = ['Cancelled', 'Rejected', 'Refund Pending', 'Refunded'];
 
-const isPaidOnline = (b) => Boolean(b?.orderId && b?.paymentId);
-const priceNum = (b) => parseFloat(String(b?.price || '').replace(/[^0-9.]/g, '')) || 0;
+const localIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// "2026-12-04" -> "04 Dec 2026" (how bookings store their date)
+const isoToLabel = (iso) => {
+    const [y, m, d] = String(iso).split('-').map(Number);
+    return y && m && d ? `${String(d).padStart(2, '0')} ${MONTHS[m - 1]} ${y}` : '';
+};
+const dayHeading = (start, label) => {
+    if (!start) return label || 'Date unknown';
+    const d = new Date(start);
+    const today = localIso(new Date());
+    const tomorrow = localIso(new Date(Date.now() + 864e5));
+    const yesterday = localIso(new Date(Date.now() - 864e5));
+    const pretty = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined });
+    const iso = localIso(d);
+    return iso === today ? `Today · ${pretty}` : iso === tomorrow ? `Tomorrow · ${pretty}` : iso === yesterday ? `Yesterday · ${pretty}` : pretty;
+};
+const rupees = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
 
-const NoShowBadge = () => (
-    <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.1em] whitespace-nowrap shrink-0 border bg-amber-500/10 text-amber-400 border-amber-500/20">
-        No-show
-    </span>
-);
+const statusGroup = (b) => {
+    if (b.noShow) return 'noshow';
+    if (CANCELLED.includes(b.status)) return 'cancelled';
+    if (b.status === 'Completed') return 'played';
+    if (b.status === 'Confirmed') return 'booked';
+    return 'other';
+};
 
-const StatusBadge = ({ status }) => {
-    const styles = {
-        Confirmed: 'bg-neon-green/10 text-neon-green border-neon-green/20',
-        Completed: 'bg-neon-blue/10 text-neon-blue border-neon-blue/20',
-        Cancelled: 'bg-red-500/10 text-red-500 border-red-500/20',
-        Rejected: 'bg-red-500/10 text-red-500 border-red-500/20',
-        Pending: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20',
-        'Refund Pending': 'bg-orange-500/10 text-orange-400 border-orange-500/20',
-        Refunded: 'bg-slate-500/10 text-slate-400 border-slate-500/20'
-    };
-
-    return (
-        <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.1em] whitespace-nowrap shrink-0 border ${styles[status] || 'bg-slate-500/10 text-slate-400 border-slate-500/20'}`}>
-            {STATUS_LABELS[status] || status}
-        </span>
-    );
+const csvCell = (v) => {
+    const s = v === undefined || v === null ? '' : String(v);
+    // Keep spreadsheet apps from treating text as a formula
+    const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
 export default function Bookings() {
-    const [filter, setFilter] = useState('All');
-    const [bookingsState, setBookingsState] = useState([]);
+    const [all, setAll] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [selectedBooking, setSelectedBooking] = useState(null);
+    const [loadError, setLoadError] = useState(null);
     const [toast, setToast] = useState({ message: null, type: 'info' });
+    const [selected, setSelected] = useState(null);
 
-    const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
-    const [bookingToCancel, setBookingToCancel] = useState(null);
-    const [cancelReason, setCancelReason] = useState('');
-    const [cancelling, setCancelling] = useState(false);
+    const [query, setQuery] = useState('');
+    const [venue, setVenue] = useState('all');
+    const [when, setWhen] = useState('upcoming');
+    const [pickedDate, setPickedDate] = useState(localIso(new Date()));
+    const [status, setStatus] = useState('all');
+    const [source, setSource] = useState('all');
+    const [limit, setLimit] = useState(PAGE);
 
-    useEffect(() => {
-        fetchBookings();
-    }, []);
+    const say = useCallback((message, type = 'success') => setToast({ message, type }), []);
+    const closeToast = useCallback(() => setToast((t) => ({ ...t, message: null })), []);
 
-    const fetchBookings = async () => {
+    const fetchBookings = useCallback(async () => {
+        setLoading(true);
         try {
             const res = await apiClient.get('/bookings');
-            if (res.data.success) {
-                // Sort by date (newest first)
-                const sorted = res.data.data.filter(b => String(b.status).toLowerCase() !== 'expired').sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-                const mapped = sorted.map(b => ({
-                    ...b,
-                    id: b._id,
-                    dayIndex: new Date(b.date).getDay() || 0,
-                    startHour: parseInt(b.timeSlot.split(':')[0]) || 12,
-                    duration: 1
-                }));
-                setBookingsState(mapped);
-            }
+            const list = (res.data.data || [])
+                .filter((b) => String(b.status).toLowerCase() !== 'expired')
+                .map((b) => {
+                    const slot = splitSlot(b.timeSlot);
+                    return { ...b, time: b.time || slot.time, courtName: b.courtName || slot.court, at: b.slotStart ? new Date(b.slotStart).getTime() : null };
+                });
+            setAll(list);
+            setLoadError(null);
         } catch (err) {
-            console.error("Failed to fetch bookings", err);
+            setLoadError(err.response?.data?.message || 'Could not load bookings.');
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
-    const handleUpdateStatus = async (id, newStatus, reason) => {
-        setCancelling(true);
-        try {
-            const res = await apiClient.patch(`/bookings/${id}`, { status: newStatus, reason: reason || undefined });
-            if (res.data.success) {
-                const saved = res.data.data || {};
-                // A venue cancellation refunds the player in full, so the venue keeps nothing
-                const merge = (b) => ({ ...b, ...saved, id: b.id, noShow: false, venueShare: ['Confirmed', 'Completed'].includes(saved.status) ? b.venueShare : 0 });
-                setBookingsState(prev => prev.map(booking => booking.id === id ? merge(booking) : booking));
-                setSelectedBooking(prev => (prev && prev.id === id ? merge(prev) : prev));
-                setIsCancelModalOpen(false);
-                setBookingToCancel(null);
-                setCancelReason('');
-                setToast({ message: res.data.message || `Booking marked ${newStatus.toLowerCase()}.`, type: 'success' });
+    useEffect(() => { fetchBookings(); }, [fetchBookings]);
+    useEffect(() => { setLimit(PAGE); }, [query, venue, when, pickedDate, status, source]);
+
+    const venues = useMemo(() => [...new Set(all.map((b) => b.turfName).filter(Boolean))].sort(), [all]);
+
+    const filtered = useMemo(() => {
+        const now = Date.now();
+        const todayLabel = isoToLabel(localIso(new Date()));
+        const pickedLabel = isoToLabel(pickedDate);
+        const q = query.trim().toLowerCase();
+        const list = all.filter((b) => {
+            if (venue !== 'all' && b.turfName !== venue) return false;
+            if (source === 'online' && !b.orderId) return false;
+            if (source === 'venue' && b.orderId) return false;
+            if (status !== 'all' && statusGroup(b) !== status) return false;
+            // A slot counts as upcoming until it has finished
+            const ends = b.at !== null ? b.at + 60 * 60 * 1000 : null;
+            if (when === 'upcoming' && !(ends !== null && ends > now)) return false;
+            if (when === 'past' && !(ends !== null && ends <= now)) return false;
+            if (when === 'today' && b.date !== todayLabel) return false;
+            if (when === 'date' && b.date !== pickedLabel) return false;
+            if (q) {
+                const hay = [b.user, b.phone, b.turfName, b.courtName, String(b._id).slice(-15), b.note].join(' ').toLowerCase();
+                if (!hay.includes(q)) return false;
             }
-        } catch(err) {
-            console.error("Status update failed:", err);
-            setToast({ message: err.response?.data?.message || 'Could not update the booking.', type: 'error' });
-            // Someone else may have changed it in the meantime: show the latest state
-            if ([400, 409].includes(err.response?.status)) fetchBookings();
-        } finally {
-            setCancelling(false);
-        }
+            return true;
+        });
+        const asc = when === 'upcoming' || when === 'today' || when === 'date';
+        return list.sort((a, b) => {
+            const x = a.at ?? 0;
+            const y = b.at ?? 0;
+            return asc ? x - y : y - x;
+        });
+    }, [all, query, venue, when, pickedDate, status, source]);
+
+    const totals = useMemo(() => {
+        const active = filtered.filter((b) => ['Confirmed', 'Completed'].includes(b.status));
+        return { count: filtered.length, share: filtered.reduce((s, b) => s + (Number(b.venueShare) || 0), 0), active: active.length };
+    }, [filtered]);
+
+    const groups = useMemo(() => {
+        const out = [];
+        filtered.slice(0, limit).forEach((b) => {
+            const key = b.date || 'unknown';
+            let g = out[out.length - 1];
+            if (!g || g.key !== key) { g = { key, heading: dayHeading(b.slotStart, b.date), items: [] }; out.push(g); }
+            g.items.push(b);
+        });
+        return out;
+    }, [filtered, limit]);
+
+    const exportCsv = () => {
+        if (filtered.length === 0) return say('Nothing to export with these filters.', 'info');
+        const header = ['Date', 'Time', 'Venue', 'Court', 'Player', 'Phone', 'Status', 'Paid', 'Amount', 'Your share', 'Checked in', 'Cancelled by', 'Reason', 'Refund', 'Pass code', 'Note'];
+        const rows = filtered.map((b) => [
+            b.date, b.time, b.turfName, b.courtName, b.user, b.phone,
+            b.noShow ? 'No-show' : b.status === 'Completed' ? 'Played' : b.status === 'Confirmed' ? 'Booked' : b.status,
+            b.orderId ? (b.paymentId ? 'Online' : 'Not paid') : 'At venue',
+            priceNum(b), b.venueShare ?? 0,
+            b.isCheckedIn ? 'Yes' : 'No',
+            b.cancelledBy === 'user' ? 'Player' : b.cancelledBy ? 'Venue' : '',
+            b.cancelReason, b.refundAmount || '',
+            String(b._id).slice(-15).toUpperCase(), b.note
+        ]);
+        const csv = '﻿' + [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `turfx-bookings-${localIso(new Date())}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        say(`Exported ${filtered.length} booking${filtered.length === 1 ? '' : 's'}.`);
     };
 
-    const filteredBookings = bookingsState.filter(b => {
-        if (filter === 'All') return true;
-        if (filter === 'No-show') return b.noShow;
-        if (filter === 'Cancelled') return ['Cancelled', 'Rejected', 'Refund Pending', 'Refunded'].includes(b.status);
-        return b.status === filter && !b.noShow;
-    });
-
-    const getFormattedDate = (dateStr) => {
-        try {
-            const d = new Date(dateStr);
-            if (isNaN(d.getTime())) return { day: '01', month: 'JAN' };
-            return {
-                day: d.getDate().toString().padStart(2, '0'),
-                month: d.toLocaleString('default', { month: 'short' }).toUpperCase()
-            };
-        } catch (e) {
-            return { day: '01', month: 'JAN' };
-        }
+    const onChange = (fields, message) => {
+        const id = selected?._id;
+        setAll((list) => list.map((b) => (b._id === id ? { ...b, ...fields } : b)));
+        setSelected((b) => (b ? { ...b, ...fields } : b));
+        say(message || 'Booking updated.');
     };
+
+    const chip = (active) => `px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${active
+        ? 'bg-neon-purple text-white shadow-lg shadow-neon-purple/20'
+        : 'text-slate-400 hover:text-white hover:bg-white/5'}`;
 
     return (
-        <div className="space-y-8 relative overflow-hidden">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="space-y-6">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-4xl font-black text-white italic tracking-tighter">ARENA <span className="text-neon-purple uppercase font-black">RESERVATIONS</span></h1>
-                    <p className="text-slate-400 font-medium text-sm">Manage your field bookings and player sessions.</p>
+                    <h1 className="text-4xl font-black text-white italic tracking-tighter uppercase">Bookings</h1>
+                    <p className="text-slate-400 font-medium text-sm mt-1">Every booking at your venues, by the day it's played.</p>
                 </div>
-
-                <div className="flex gap-4">
-                </div>
-            </div>
-
-            {/* Filters */}
-            <div className="flex gap-2 border-b border-white/5 pb-4 overflow-x-auto">
-                {['All', 'Confirmed', 'Completed', 'No-show', 'Cancelled'].map(status => (
-                    <button
-                        key={status}
-                        onClick={() => setFilter(status)}
-                        className={`px-6 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${filter === status
-                            ? 'bg-neon-purple text-white shadow-lg shadow-neon-purple/20'
-                            : 'text-slate-500 hover:text-white hover:bg-white/5'
-                            }`}
-                    >
-                        {status}
+                <div className="flex flex-wrap gap-3">
+                    <Link to="/partner/schedule" className="px-5 py-3 rounded-2xl bg-white/5 border border-white/10 text-xs font-black uppercase tracking-widest text-slate-300 hover:text-white flex items-center gap-2">
+                        <CalendarClock className="w-4 h-4" /> Day schedule
+                    </Link>
+                    <button onClick={exportCsv} className="px-5 py-3 rounded-2xl bg-neon-purple text-white text-xs font-black uppercase tracking-widest flex items-center gap-2 hover:bg-fuchsia-600 transition-colors">
+                        <Download className="w-4 h-4" /> Export CSV
                     </button>
-                ))}
+                    <button onClick={fetchBookings} aria-label="Refresh" className="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white">
+                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                    </button>
+                </div>
             </div>
 
-            <div className="grid gap-4">
-                {loading ? (
-                    [1,2,3,4].map(i => <div key={i} className="h-24 bg-white/5 rounded-3xl animate-pulse" />)
-                ) : filteredBookings.length === 0 ? (
-                    <div className="text-slate-500 font-bold text-center py-20 bg-slate-900 border border-white/5 rounded-[40px] uppercase tracking-widest text-xs italic">No activity found.</div>
-                ) : filteredBookings.map((booking, index) => {
-                    const { day, month } = getFormattedDate(booking.date);
-                    return (
-                        <motion.div
-                            key={booking.id}
-                            initial={{ opacity: 0, x: -20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: index * 0.05 }}
-                            onClick={() => setSelectedBooking(booking)}
-                            className="bg-slate-900/40 backdrop-blur-md border border-white/5 rounded-[30px] p-6 hover:bg-slate-900/60 hover:border-neon-purple/30 transition-all group flex flex-col md:flex-row md:items-center justify-between gap-6 cursor-pointer relative overflow-hidden"
-                        >
-                            <div className="absolute top-0 right-0 w-32 h-full bg-neon-purple/5 skew-x-[30deg] translate-x-16 pointer-events-none" />
-                            
-                            <div className="flex items-center gap-6 relative z-10">
-                                <div className="w-20 h-20 rounded-3xl bg-slate-800 flex flex-col items-center justify-center border border-white/5 group-hover:border-neon-purple/30 transition-all">
-                                    <span className="text-slate-500 text-[8px] font-black uppercase tracking-[0.2em] pb-1 border-b border-white/5 w-full text-center">{month}</span>
-                                    <span className="text-2xl font-black text-white mt-1 italic uppercase">{day}</span>
-                                </div>
-
-                                <div>
-                                    <div className="flex items-center gap-3 mb-2">
-                                        <h3 className="text-xl font-black text-white italic uppercase tracking-tighter group-hover:text-neon-purple transition-all">{booking.turfName}</h3>
-                                        {booking.noShow ? <NoShowBadge /> : <StatusBadge status={booking.status} />}
-                                    </div>
-                                    <div className="flex md:items-center flex-wrap gap-4 text-[10px] font-black uppercase tracking-widest text-slate-500">
-                                        <span className="flex items-center gap-1.5"><User className="w-3.5 h-3.5 text-neon-purple" /> {booking.user}</span>
-                                        <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-slate-400" /> {booking.timeSlot}</span>
-                                        <span className="font-mono text-slate-600 opacity-50 tracking-normal">{(booking.id || '').slice(-8).toUpperCase()}</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="flex items-center justify-between md:justify-end gap-8 relative z-10">
-                                <span className="text-2xl font-black text-white italic flex items-center gap-1">
-                                    <IndianRupee className="w-4 h-4 text-neon-purple" /> {booking.price}
-                                </span>
-                                <button className="px-6 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-[10px] font-black uppercase tracking-widest text-white transition-all">
-                                    VIEW DETAILS
-                                </button>
-                            </div>
-                        </motion.div>
-                    );
-                })}
-            </div>
-
-            {/* Details Side Panel for Partners */}
-            <AnimatePresence>
-                {selectedBooking && (
-                    <>
-                        <motion.div 
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            onClick={() => setSelectedBooking(null)}
-                            className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[100]"
+            <div className="bg-slate-900/40 border border-white/5 rounded-[2rem] p-4 space-y-4">
+                <div className="flex flex-col md:flex-row gap-3">
+                    <div className="relative flex-1">
+                        <Search className="w-4 h-4 text-slate-500 absolute left-4 top-1/2 -translate-y-1/2" />
+                        <input
+                            type="search"
+                            aria-label="Search bookings"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            placeholder="Search player, phone or pass code"
+                            className="w-full bg-slate-950 border border-white/10 rounded-2xl pl-11 pr-4 py-3 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-neon-purple/60"
                         />
-                        <motion.div 
-                            initial={{ x: '100%' }}
-                            animate={{ x: 0 }}
-                            exit={{ x: '100%' }}
-                            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                            className="fixed top-4 right-4 bottom-4 w-full max-w-md bg-slate-900 border-l border-white/10 shadow-2xl z-[101] rounded-[40px] flex flex-col overflow-hidden"
-                        >
-                            <div className="absolute top-0 left-0 w-full h-[300px] bg-gradient-to-b from-neon-purple/10 to-transparent pointer-events-none" />
-                            
-                            <div className="p-8 relative h-full flex flex-col">
-                                <button 
-                                    onClick={() => setSelectedBooking(null)}
-                                    className="absolute top-6 right-6 w-12 h-12 rounded-full bg-white/5 flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-all border border-white/5"
-                                >
-                                    <X className="w-5 h-5" />
-                                </button>
-
-                                <div className="mt-12 space-y-8 flex-1 overflow-y-auto custom-scrollbar pr-2">
-                                    <div>
-                                        <span className="text-[10px] font-black text-neon-purple uppercase tracking-[0.3em] mb-3 block">Reservation Details</span>
-                                        <h2 className="text-4xl font-black text-white italic uppercase tracking-tighter leading-none">
-                                            {selectedBooking.user}
-                                        </h2>
-                                        <div className="flex items-center gap-3 mt-4">
-                                            {selectedBooking.noShow ? <NoShowBadge /> : <StatusBadge status={selectedBooking.status} />}
-                                            <p className="text-slate-500 font-mono text-[10px] uppercase break-all w-full">ID: {(selectedBooking.id || '').toUpperCase()}</p>
-                                        </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="bg-white/5 border border-white/5 rounded-3xl p-6 hover:border-white/10 transition-colors">
-                                            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Category</p>
-                                            <p className="text-sm font-black text-white uppercase italic">{selectedBooking.sport || 'General'}</p>
-                                        </div>
-                                        <div className="bg-white/5 border border-white/5 rounded-3xl p-6 hover:border-white/10 transition-colors">
-                                            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Your share</p>
-                                            <p className="text-base font-black text-neon-green italic flex items-center gap-1.5">
-                                                <IndianRupee className="w-4 h-4" /> {selectedBooking.venueShare ?? 0}
-                                            </p>
-                                            <p className="text-[10px] text-slate-500 mt-1">
-                                                {selectedBooking.orderId ? `Player paid ₹${priceNum(selectedBooking)} online` : 'Paid at the venue'}
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <div className="bg-slate-950/60 border border-white/5 rounded-[34px] p-8 space-y-6">
-                                        <div className="flex items-start gap-4">
-                                            <div className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center text-neon-purple flex-shrink-0 border border-white/5">
-                                                <Target className="w-6 h-6" />
-                                            </div>
-                                            <div>
-                                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none mb-2">Field Location</p>
-                                                <p className="text-lg font-black text-white italic uppercase tracking-tight">{selectedBooking.turfName}</p>
-                                            </div>
-                                        </div>
-                                        <div className="flex items-start gap-4">
-                                            <div className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center text-slate-400 flex-shrink-0 border border-white/5">
-                                                <CalendarIcon className="w-6 h-6" />
-                                            </div>
-                                            <div>
-                                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none mb-2">Engagement Time</p>
-                                                <p className="text-lg font-black text-white italic uppercase tracking-tight">{selectedBooking.date} @ {selectedBooking.timeSlot}</p>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {selectedBooking.noShow && (
-                                        <div className="bg-amber-500/5 border border-amber-500/20 rounded-3xl p-5 text-sm text-amber-200">
-                                            The slot has ended and this player never checked in.
-                                        </div>
-                                    )}
-
-                                    {['Cancelled', 'Rejected', 'Refund Pending', 'Refunded'].includes(selectedBooking.status) && (
-                                        <div className="bg-white/5 border border-white/5 rounded-3xl p-5 space-y-2 text-sm text-slate-300">
-                                            <p>
-                                                {selectedBooking.cancelledBy === 'user' ? 'Cancelled by the player' : selectedBooking.cancelledBy ? 'Cancelled by the venue' : 'Cancelled'}
-                                                {selectedBooking.cancelledAt ? ` on ${new Date(selectedBooking.cancelledAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}.
-                                            </p>
-                                            {selectedBooking.cancelReason && <p className="text-slate-400">Reason: {selectedBooking.cancelReason}</p>}
-                                            {Number(selectedBooking.refundAmount) > 0 && (
-                                                <p className="text-slate-400">
-                                                    Refund to player: ₹{selectedBooking.refundAmount}
-                                                    {selectedBooking.status === 'Refund Pending' ? ' (pending — our team will finish it)' : ''}
-                                                </p>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Only confirmed bookings the player hasn't checked in to can be cancelled */}
-                                {selectedBooking.status === 'Confirmed' && !selectedBooking.isCheckedIn && (
-                                    <div className="mt-8 pt-6 border-t border-white/5 relative z-10">
-                                        <button 
-                                            onClick={() => {
-                                                setBookingToCancel(selectedBooking);
-                                                setCancelReason('');
-                                                setIsCancelModalOpen(true);
-                                            }}
-                                            className="w-full py-4 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white font-black uppercase tracking-widest text-[10px] rounded-2xl border border-red-500/20 transition-all shadow-lg hover:shadow-red-500/20"
-                                        >
-                                            Cancel Booking
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                        </motion.div>
-                    </>
-                )}
-            </AnimatePresence>
-
-            {/* Premium Confirmation Modal */}
-            <AnimatePresence>
-                {isCancelModalOpen && (
-                    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-                        <motion.div 
-                            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                            className="absolute inset-0 bg-slate-950/90 backdrop-blur-xl" 
-                            onClick={() => !cancelling && setIsCancelModalOpen(false)}
-                        />
-                        <motion.div
-                            initial={{ scale: 0.9, opacity: 0, y: 20 }}
-                            animate={{ scale: 1, opacity: 1, y: 0 }}
-                            exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                            className="relative bg-slate-900 border border-white/10 rounded-[2.5rem] w-full max-w-md p-10 shadow-2xl overflow-hidden text-center"
-                        >
-                            <div className="w-20 h-20 bg-red-500/10 rounded-3xl mx-auto mb-6 flex items-center justify-center border border-red-500/20">
-                                <XCircle className="w-10 h-10 text-red-500" />
-                            </div>
-                            
-                            <h2 className="text-2xl font-black text-white italic tracking-tighter uppercase mb-4">Confirm <span className="text-red-500">Cancellation</span></h2>
-                            <p className="text-slate-400 font-medium text-sm mb-4">
-                                Cancel <span className="text-white font-bold">{bookingToCancel?.user}</span>'s booking on {bookingToCancel?.date}? The player will be told by notification and email. This can't be undone.
-                            </p>
-                            <p className={`text-sm mb-6 rounded-2xl px-4 py-3 border ${isPaidOnline(bookingToCancel) ? 'text-neon-green bg-neon-green/5 border-neon-green/20' : 'text-slate-300 bg-white/5 border-white/10'}`}>
-                                {isPaidOnline(bookingToCancel)
-                                    ? `The player paid online, so they get the full ₹${priceNum(bookingToCancel)} back.`
-                                    : 'This booking was not paid online, so there is nothing to refund.'}
-                            </p>
-                            <label htmlFor="cancel-reason" className="block text-left text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">
-                                Reason for the player (optional)
-                            </label>
-                            <textarea
-                                id="cancel-reason"
-                                value={cancelReason}
-                                onChange={(e) => setCancelReason(e.target.value.slice(0, 200))}
-                                rows={2}
-                                placeholder="e.g. Pitch maintenance after heavy rain"
-                                className="w-full mb-8 bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-red-500/50 resize-none"
-                            />
-
-                            <div className="flex gap-4">
-                                <button
-                                    onClick={() => setIsCancelModalOpen(false)}
-                                    disabled={cancelling}
-                                    className="flex-1 py-4 bg-white/5hover:bg-white/10 text-slate-400 hover:text-white font-black uppercase tracking-widest text-[10px] rounded-2xl border border-white/5 transition-all"
-                                >
-                                    Back
-                                </button>
-                                <button 
-                                    onClick={() => handleUpdateStatus(bookingToCancel?.id, 'Cancelled', cancelReason.trim())}
-                                    disabled={cancelling}
-                                    className="flex-1 py-4 bg-red-600 hover:bg-white text-white hover:text-black font-black uppercase tracking-widest text-[10px] rounded-2xl shadow-xl shadow-red-600/20 transition-all disabled:opacity-60 disabled:cursor-wait"
-                                >
-                                    {cancelling ? 'Cancelling…' : 'Cancel booking'}
-                                </button>
-                            </div>
-                        </motion.div>
                     </div>
-                )}
-            </AnimatePresence>
+                    {venues.length > 1 && (
+                        <select aria-label="Venue" value={venue} onChange={(e) => setVenue(e.target.value)} className="bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white font-bold focus:outline-none">
+                            <option value="all">All venues</option>
+                            {venues.map((v) => <option key={v} value={v}>{v}</option>)}
+                        </select>
+                    )}
+                    <select aria-label="Payment" value={source} onChange={(e) => setSource(e.target.value)} className="bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white font-bold focus:outline-none">
+                        <option value="all">Online and at venue</option>
+                        <option value="online">Paid online</option>
+                        <option value="venue">At the venue</option>
+                    </select>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                    {WHEN.map((w) => <button key={w.id} onClick={() => setWhen(w.id)} aria-pressed={when === w.id} className={chip(when === w.id)}>{w.label}</button>)}
+                    {when === 'date' && (
+                        <input type="date" aria-label="Date" value={pickedDate} onChange={(e) => e.target.value && setPickedDate(e.target.value)} className="ml-2 bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-sm text-white [color-scheme:dark]" />
+                    )}
+                </div>
+                <div className="flex flex-wrap gap-1 border-t border-white/5 pt-3">
+                    {STATUS.map((s) => <button key={s.id} onClick={() => setStatus(s.id)} aria-pressed={status === s.id} className={chip(status === s.id)}>{s.label}</button>)}
+                </div>
+            </div>
 
-            <Toast message={toast.message} type={toast.type} onClose={() => setToast({ ...toast, message: null })} />
+            {!loading && !loadError && (
+                <p className="text-sm text-slate-400">
+                    <b className="text-white">{totals.count}</b> booking{totals.count === 1 ? '' : 's'}
+                    {totals.count > 0 && <> · your share <b className="text-neon-green">{rupees(totals.share)}</b></>}
+                </p>
+            )}
+
+            {loadError && (
+                <div className="bg-red-500/5 border border-red-500/20 rounded-2xl px-4 py-3 text-sm text-red-300 flex items-center justify-between gap-4">
+                    <span>{loadError}</span>
+                    <button onClick={fetchBookings} className="font-black uppercase tracking-widest text-[10px] text-white">Try again</button>
+                </div>
+            )}
+
+            {loading && all.length === 0 ? (
+                <div className="grid gap-3">{[1, 2, 3, 4].map((i) => <div key={i} className="h-20 bg-white/5 rounded-3xl animate-pulse" />)}</div>
+            ) : filtered.length === 0 && !loadError ? (
+                <div className="text-center py-20 bg-slate-900/40 border border-white/5 rounded-[2rem]">
+                    <p className="text-white font-black">No bookings match these filters.</p>
+                    <p className="text-sm text-slate-500 mt-1">{when === 'upcoming' ? 'Nothing coming up yet. Try "All dates" or "Past".' : 'Try a different date or status.'}</p>
+                </div>
+            ) : (
+                <div className="space-y-8">
+                    {groups.map((g) => (
+                        <section key={g.key}>
+                            <h2 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3 px-1">{g.heading}</h2>
+                            <div className="grid gap-2">
+                                {g.items.map((b) => (
+                                    <button
+                                        key={b._id}
+                                        onClick={() => setSelected(b)}
+                                        className="w-full text-left bg-slate-900/50 border border-white/5 rounded-3xl px-5 py-4 hover:border-neon-purple/30 hover:bg-slate-900/80 transition-all grid grid-cols-[4.5rem_1fr] md:grid-cols-[5.5rem_1fr_auto] gap-x-4 gap-y-2 items-center"
+                                    >
+                                        <span className="text-sm font-black text-white">{b.time || '—'}</span>
+                                        <span className="min-w-0">
+                                            <span className="flex flex-wrap items-center gap-2">
+                                                <span className="text-base font-black text-white truncate">{b.user || 'Player'}</span>
+                                                <StatusBadge status={b.status} noShow={b.noShow} />
+                                                {b.isCheckedIn && b.status === 'Confirmed' && <span className="text-[10px] font-black uppercase tracking-wider text-neon-blue">Checked in</span>}
+                                            </span>
+                                            <span className="block text-xs text-slate-500 truncate mt-0.5">
+                                                {b.courtName || 'Court'} · {b.turfName} · {b.orderId ? (b.paymentId ? 'Paid online' : 'Payment not finished') : 'At the venue'}
+                                            </span>
+                                        </span>
+                                        <span className="col-span-2 md:col-span-1 flex md:flex-col items-center md:items-end justify-between gap-1 text-right">
+                                            <span className="text-base font-black text-white flex items-center"><IndianRupee className="w-3.5 h-3.5" />{priceNum(b)}</span>
+                                            <span className="text-[11px] text-slate-500">your share <b className="text-neon-green">{rupees(b.venueShare)}</b></span>
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+                        </section>
+                    ))}
+                    {filtered.length > limit && (
+                        <div className="text-center">
+                            <button onClick={() => setLimit((l) => l + PAGE)} className="px-6 py-3 rounded-2xl bg-white/5 border border-white/10 text-xs font-black uppercase tracking-widest text-slate-300 hover:text-white">
+                                Show more ({filtered.length - limit} left)
+                            </button>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            <BookingPanel
+                booking={selected}
+                onClose={() => setSelected(null)}
+                onChange={onChange}
+                onError={(message, code) => { say(message, 'error'); if ([400, 409].includes(code)) fetchBookings(); }}
+            />
+
+            <Toast message={toast.message} type={toast.type} duration={5000} onClose={closeToast} />
         </div>
     );
 }
