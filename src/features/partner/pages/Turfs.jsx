@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Plus, MapPin, IndianRupee, MoreVertical, Edit, Power, X, Trash2 } from 'lucide-react';
 import Toast from '../../../components/ui/Toast';
+import { compressImages, isImageFile } from '../../../utils/imageCompress';
 
 // Placeholder images
 import turf1 from '../../../assets/images/home/football-night-new.jpg';
@@ -378,16 +379,21 @@ export default function Turfs() {
                                                 type="file" 
                                                 multiple 
                                                 className="hidden" 
+                                                accept="image/*"
                                                 onChange={async (e) => {
-                                                    const files = Array.from(e.target.files);
-                                                    const base64s = await Promise.all(files.map(f => {
-                                                        return new Promise((resolve) => {
-                                                            const reader = new FileReader();
-                                                            reader.onloadend = () => resolve(reader.result);
-                                                            reader.readAsDataURL(f);
-                                                        });
-                                                    }));
-                                                    setEditingTurf({...editingTurf, images: [...(editingTurf.images || []), ...base64s]});
+                                                    const picked = Array.from(e.target.files || []);
+                                                    e.target.value = '';
+                                                    const files = picked.filter(isImageFile);
+                                                    if (files.length < picked.length) setToast({ message: "Only photos can be added to the gallery.", type: 'error' });
+                                                    const room = 12 - (editingTurf.images || []).length;
+                                                    if (files.length > room) setToast({ message: "You can add up to 12 photos.", type: 'error' });
+                                                    if (room <= 0 || !files.length) return;
+                                                    try {
+                                                        const shrunk = await compressImages(files.slice(0, room));
+                                                        setEditingTurf(prev => ({ ...prev, images: [...(prev.images || []), ...shrunk] }));
+                                                    } catch (err) {
+                                                        setToast({ message: "One of the photos couldn't be read. Please try a different one.", type: 'error' });
+                                                    }
                                                 }}
                                             />
                                         </label>

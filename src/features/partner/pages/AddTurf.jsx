@@ -9,6 +9,9 @@ import {
 import Toast from '../../../components/ui/Toast';
 import MapPicker from '../components/MapPicker';
 import apiClient from '../../../utils/apiClient';
+import { compressImages, isImageFile } from '../../../utils/imageCompress';
+
+const MAX_PHOTOS = 12;
 
 const AmenityChip = ({ label, icon: Icon, selected, onClick }) => (
     <button
@@ -56,6 +59,7 @@ export default function AddTurf() {
     const [selectedSlots, setSelectedSlots] = useState([]);
     const [dragActive, setDragActive] = useState(false);
     const [files, setFiles] = useState([]);
+    const [submitting, setSubmitting] = useState(false);
     const fileInputRef = useRef(null);
 
     const availableTimeSlots = [
@@ -100,28 +104,32 @@ export default function AddTurf() {
         e.stopPropagation();
         setDragActive(false);
         if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-            const newFiles = Array.from(e.dataTransfer.files);
-            setFiles(prev => [...prev, ...newFiles]);
+            addFiles(Array.from(e.dataTransfer.files));
         }
+    };
+
+    const addFiles = (incoming) => {
+        const images = incoming.filter(isImageFile);
+        if (images.length < incoming.length) {
+            setToast({ message: "Only photos can be added to the gallery.", type: 'error' });
+        }
+        const room = MAX_PHOTOS - files.length;
+        if (images.length > room) {
+            setToast({ message: `You can add up to ${MAX_PHOTOS} photos.`, type: 'error' });
+        }
+        if (room > 0) setFiles(prev => [...prev, ...images.slice(0, room)]);
     };
 
     const handleFileChange = (e) => {
         if (e.target.files && e.target.files[0]) {
-            const newFiles = Array.from(e.target.files);
-            setFiles(prev => [...prev, ...newFiles]);
+            addFiles(Array.from(e.target.files));
         }
+        e.target.value = '';
     };
 
     const removeFile = (indexToRemove) => {
         setFiles(files.filter((_, index) => index !== indexToRemove));
     };
-
-    const getBase64 = (file) => new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = error => reject(error);
-    });
 
     const validateForm = () => {
         if (!formData.turfName.trim()) return "Turf Name is required.";
@@ -155,20 +163,21 @@ export default function AddTurf() {
             return;
         }
 
-        // Convert all files to base64 so they store cleanly in DB
+        if (submitting) return;
+        setSubmitting(true);
+
+        // Shrink photos before sending: they are saved inside the venue record
         let imagesArray = [];
         let primaryImage = null;
-        
+
         if (files.length > 0) {
             try {
-                // Process all files in parallel
-                imagesArray = await Promise.all(
-                    files.map(file => getBase64(file))
-                );
+                imagesArray = await compressImages(files);
                 primaryImage = imagesArray[0];
             } catch (err) {
                 console.error("Gallery processing failed", err);
-                setToast({ message: "Failed to process one or more images.", type: 'error' });
+                setToast({ message: "One of the photos couldn't be read. Please remove it and try again.", type: 'error' });
+                setSubmitting(false);
                 return;
             }
         }
@@ -194,13 +203,15 @@ export default function AddTurf() {
             if (res.data.success) {
                 setToast({ message: res.data.data?.status === 'Pending' ? "Turf submitted! It will go live once an admin approves it." : "Turf created and live.", type: 'success' });
                 setTimeout(() => navigate('/partner/turfs'), 2200);
-            } else {
-                setToast({ message: res.data.message || "Failed to create turf", type: 'error' });
+                return;
             }
+            setToast({ message: res.data.message || "Failed to create turf", type: 'error' });
         } catch (err) {
             console.error("Error creating turf:", err);
-            setToast({ message: err.response?.data?.message || "Network Error", type: 'error' });
+            const tooBig = err.response?.status === 413;
+            setToast({ message: tooBig ? "Your photos are too large together. Please use fewer photos." : (err.response?.data?.message || "Couldn't reach the server. Please check your connection and try again."), type: 'error' });
         }
+        setSubmitting(false);
     };
 
     const availableAmenities = [
@@ -606,7 +617,7 @@ export default function AddTurf() {
                             </div>
                             <div className="pointer-events-none">
                                 <p className="text-white font-bold text-lg">Click to Upload or Drag & Drop</p>
-                                <p className="text-slate-500 text-sm mt-1">SVG, PNG, JPG or GIF (max. 5MB)</p>
+                                <p className="text-slate-500 text-sm mt-1">JPG, PNG or WEBP · up to {MAX_PHOTOS} photos · the first one is the cover</p>
                             </div>
                             <button type="button" className="px-6 py-2 bg-white text-black text-sm font-bold rounded-xl mt-2 hover:bg-slate-200 transition-colors pointer-events-none">
                                 Browse Files
@@ -645,9 +656,10 @@ export default function AddTurf() {
                     </button>
                     <button
                         type="submit"
-                        className="px-8 py-4 bg-gradient-to-r from-neon-purple to-fuchsia-600 rounded-xl font-black text-white shadow-lg hover:shadow-neon-purple/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2"
+                        disabled={submitting}
+                        className="px-8 py-4 bg-gradient-to-r from-neon-purple to-fuchsia-600 rounded-xl font-black text-white shadow-lg hover:shadow-neon-purple/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait disabled:hover:scale-100"
                     >
-                        <CheckCircle className="w-5 h-5" /> Publish Turf
+                        <CheckCircle className="w-5 h-5" /> {submitting ? 'Publishing…' : 'Publish Turf'}
                     </button>
                 </div>
             </form>
