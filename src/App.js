@@ -6,8 +6,7 @@ import NotificationToast from './components/common/NotificationToast';
 
 // Lazy Loaded Auth & Onboarding
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding'));
-const Login = lazy(() => import('./features/auth/Login'));
-const Register = lazy(() => import('./features/auth/Register'));
+const AuthLayout = lazy(() => import('./features/auth/AuthLayout'));
 
 // Lazy Loaded Partner Modules
 const PartnerLogin = lazy(() => import('./features/partner/auth/PartnerLogin'));
@@ -79,14 +78,11 @@ function App() {
     <Suspense fallback={<PremiumLoader />}>
       <Routes>
         <Route path="/" element={<Onboarding onComplete={() => navigate('/login')} />} />
-        <Route path="/login" element={<Login onLogin={(user) => {
-          if (user && user.role && user.role.toLowerCase() === 'admin') {
-            navigate('/admin');
-          } else {
-            navigate('/home');
-          }
-        }} onRegisterClick={() => navigate('/register')} />} />
-        <Route path="/register" element={<Register onRegister={() => navigate('/home')} onLoginClick={() => navigate('/login')} />} />
+        {/* Login and register share one layout, so switching between them is a smooth in-place transition */}
+        <Route element={<AuthLayout />}>
+          <Route path="/login" />
+          <Route path="/register" />
+        </Route>
 
         {/* Partner Routes */}
         <Route path="/partner/login" element={<PartnerLogin />} />
