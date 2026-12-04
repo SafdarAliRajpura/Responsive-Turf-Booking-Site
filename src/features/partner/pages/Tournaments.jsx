@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy, Plus, MapPin, Calendar, Users, IndianRupee, Clock, X, Trash2, Edit, CheckCircle, Upload, Image as ImageIcon, Loader2, User as UserIcon, AlertTriangle, Ban } from 'lucide-react';
 import Toast from '../../../components/ui/Toast';
 import apiClient from '../../../utils/apiClient';
+import { compressImage } from '../../../utils/imageCompress';
 
 const shownStatus = (t) => t.computedStatus || t.status;
 
@@ -304,14 +305,15 @@ export default function Tournaments() {
     const handleDelete = (tournament) => openRemoveModal(tournament, 'delete');
     const handleCancel = (tournament) => openRemoveModal(tournament, 'cancel');
 
-    const handleImageUpload = (e) => {
+    const handleImageUpload = async (e) => {
         const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                setFormData({ ...formData, image: reader.result });
-            };
-            reader.readAsDataURL(file);
+        e.target.value = '';
+        if (!file) return;
+        try {
+            const image = await compressImage(file);
+            setFormData(prev => ({ ...prev, image }));
+        } catch (err) {
+            setToast({ message: "That photo couldn't be read. Please try a different one.", type: 'error' });
         }
     };
 

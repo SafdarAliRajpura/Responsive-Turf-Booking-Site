@@ -12,6 +12,7 @@ import Toast from '../components/ui/Toast';
 import userAvatarImg from '../assets/images/common/user-avatar.jpg';
 import carbonFibrePattern from '../assets/images/common/carbon-fibre.png';
 import apiClient from '../utils/apiClient';
+import { compressImage } from '../utils/imageCompress';
 import CountUp from '../components/fx/CountUp';
 import PlayerCard from '../features/profile/PlayerCard';
 import { TIERS, TIER_STYLE, tierFor, nextTier, tierProgress } from '../features/profile/tiers';
@@ -47,25 +48,18 @@ export default function Profile() {
         }
     };
 
-    const handleFileChange = (e) => {
+    const handleFileChange = async (e) => {
         const file = e.target.files[0];
+        e.target.value = '';
         if (!file) return;
-
-        // Size check (2MB limit for base64 efficiency)
-        if (file.size > 2 * 1024 * 1024) {
-            setToast({ message: "Image too large. Max 2MB for tactical gear.", type: 'error' });
-            return;
+        try {
+            // Shrunk in the browser, so big phone photos work too
+            const photo = await compressImage(file, { maxSize: 512 });
+            setEditForm(prev => ({ ...prev, user_profile: photo }));
+        } catch (err) {
+            console.error('File Read Error:', err);
+            setToast({ message: "That photo couldn't be read. Please try a different one.", type: 'error' });
         }
-
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = () => {
-            setEditForm({ ...editForm, user_profile: reader.result });
-        };
-        reader.onerror = error => {
-            console.error('File Read Error:', error);
-            setToast({ message: "Failed to process image.", type: 'error' });
-        };
     };
 
     const handleSaveProfile = async () => {

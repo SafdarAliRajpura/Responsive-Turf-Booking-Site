@@ -9,6 +9,7 @@ import apiClient from '../../../utils/apiClient';
 import userAvatar from '../../../assets/images/common/avatar-1.jpg';
 import Toast from '../../../components/ui/Toast';
 import { useNotifications } from '../../../context/NotificationContext';
+import { compressImage } from '../../../utils/imageCompress';
 
 const Section = ({ title, subtitle, icon: Icon, children }) => (
     <motion.div 
@@ -198,14 +199,15 @@ export default function Settings() {
                             />
                             <label className="absolute -bottom-2 -right-2 w-10 h-10 bg-white text-black rounded-xl border-4 border-slate-900 flex items-center justify-center cursor-pointer hover:bg-neon-purple hover:text-white transition-all shadow-lg">
                                 <Camera className="w-4 h-4" />
-                                <input type="file" className="hidden" accept="image/*" onChange={(e) => {
+                                <input type="file" className="hidden" accept="image/*" onChange={async (e) => {
                                     const file = e.target.files[0];
-                                    if(file) {
-                                        const reader = new FileReader();
-                                        reader.onloadend = () => {
-                                            setProfile(p => ({...p, user_profile: reader.result}));
-                                        };
-                                        reader.readAsDataURL(file);
+                                    e.target.value = '';
+                                    if (!file) return;
+                                    try {
+                                        const photo = await compressImage(file, { maxSize: 512 });
+                                        setProfile(p => ({ ...p, user_profile: photo }));
+                                    } catch (err) {
+                                        setToast({ message: "That photo couldn't be read. Please try a different one.", type: 'error' });
                                     }
                                 }} />
                             </label>

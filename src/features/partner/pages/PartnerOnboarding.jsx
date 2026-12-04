@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 
 import Toast from '../../../components/ui/Toast';
 import { API_BASE_URL } from '../../../config';
+import { compressImage } from '../../../utils/imageCompress';
 
 const InputGroup = ({ icon: Icon, placeholder, value, onChange, type = "text", focused, setFocused, name }) => (
     <div className="group relative">
@@ -96,22 +97,23 @@ export default function PartnerOnboarding() {
         setToast({ message: "Test Credentials Synchronized", type: 'info' });
     };
 
-    const handleFileChange = async (e) => {
-        if (e.target.files && e.target.files[0]) {
-            const reader = new FileReader();
-            reader.readAsDataURL(e.target.files[0]);
-            reader.onload = () => setBrandLogo(reader.result);
+    const applyLogo = async (file) => {
+        if (!file) return;
+        try {
+            setBrandLogo(await compressImage(file, { maxSize: 512 }));
+        } catch (err) {
+            setToast({ message: "That photo couldn't be read. Please try a different one.", type: 'error' });
         }
+    };
+
+    const handleFileChange = (e) => {
+        if (e.target.files && e.target.files[0]) applyLogo(e.target.files[0]);
     };
 
     const handleDrop = (e) => {
         e.preventDefault();
         setDragActive(false);
-        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-            const reader = new FileReader();
-            reader.readAsDataURL(e.dataTransfer.files[0]);
-            reader.onload = () => setBrandLogo(reader.result);
-        }
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) applyLogo(e.dataTransfer.files[0]);
     };
 
     const nextStep = () => {
