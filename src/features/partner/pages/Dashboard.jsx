@@ -1,281 +1,323 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { TrendingUp, Users, Calendar, IndianRupee, Clock, MapPin, ArrowRight, MoreHorizontal, Zap, Activity, Info, ChevronRight, Trophy, Target } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import {
+    Maximize, LayoutGrid, Users, UserCheck, Clock, IndianRupee, ArrowRight, Trophy,
+    CalendarDays, RefreshCcw, TrendingUp, TrendingDown, Wifi, Store
+} from 'lucide-react';
 import apiClient from '../../../utils/apiClient';
 
-const StatCard = ({ icon: Icon, title, value, change, trend, color, isLoading }) => (
-    <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-slate-900 border border-white/5 rounded-3xl p-6 relative overflow-hidden group hover:border-white/10 transition-all"
-    >
-        <div className={`absolute top-0 right-0 w-32 h-32 bg-${color}/5 rounded-bl-full -mr-16 -mt-16 group-hover:bg-${color}/10 transition-colors`} />
+const rupees = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
 
-        <div className="flex justify-between items-start mb-4 relative z-10">
-            <div className={`w-12 h-12 rounded-2xl bg-${color}/10 flex items-center justify-center text-${color}`}>
-                <Icon className="w-6 h-6" />
-            </div>
-            {!isLoading && (
-                <div className={`flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg ${trend === 'up' ? 'text-neon-green bg-neon-green/10' : 'text-red-500 bg-red-500/10'}`}>
-                    {trend === 'up' ? '+' : ''}{change}%
-                    <TrendingUp className={`w-3 h-3 ${trend === 'down' ? 'rotate-180' : ''}`} />
-                </div>
-            )}
-        </div>
+const greeting = () => {
+    const h = new Date().getHours();
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
+};
 
-        <div className="relative z-10">
-            <h3 className="text-slate-400 text-sm font-medium uppercase tracking-wider mb-1">{title}</h3>
-            {isLoading ? (
-                <div className="h-8 w-24 bg-slate-800 rounded animate-pulse" />
-            ) : (
-                <p className="text-3xl font-black text-white tracking-tight">{value}</p>
-            )}
+// "in 25 min", "now", "in 2 h 10 min"
+const startsIn = (iso, now) => {
+    if (!iso) return '';
+    const mins = Math.round((new Date(iso).getTime() - now) / 60000);
+    if (mins <= 0) return mins > -60 ? 'Playing now' : '';
+    if (mins < 60) return `in ${mins} min`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return `in ${h} h${m ? ` ${m} min` : ''}`;
+};
+
+// Change against the previous period; nothing when there's no earlier data to compare with
+const Change = ({ now, before, points = false }) => {
+    if (before === null || before === undefined || (!points && !before)) return null;
+    const diff = points ? Math.round((now - before) * 10) / 10 : Math.round(((now - before) / before) * 100);
+    if (!Number.isFinite(diff)) return null;
+    const up = diff >= 0;
+    const Icon = up ? TrendingUp : TrendingDown;
+    return (
+        <span
+            className={`inline-flex items-center gap-1 text-[11px] font-bold ${up ? 'text-neon-green' : 'text-red-400'}`}
+            title="Compared with the 30 days before"
+        >
+            <Icon className="w-3 h-3" /> {up ? '+' : ''}{diff}{points ? ' pts' : '%'}
+        </span>
+    );
+};
+
+const Tile = ({ icon: Icon, label, value, sub, tone, loading }) => (
+    <div className="bg-slate-900 border border-white/5 rounded-3xl p-4 sm:p-5 min-w-0">
+        <div className={`w-10 h-10 rounded-2xl flex items-center justify-center mb-3 ${tone}`}>
+            <Icon className="w-5 h-5" />
         </div>
-    </motion.div>
+        <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{label}</p>
+        {loading ? (
+            <div className="mt-1 h-8 w-20 rounded-lg bg-white/5 animate-pulse" />
+        ) : (
+            <p className="mt-0.5 text-2xl sm:text-3xl font-black text-white tracking-tight tabular-nums truncate">{value}</p>
+        )}
+        {sub && !loading && <p className="mt-0.5 text-xs text-slate-500 font-medium truncate">{sub}</p>}
+    </div>
 );
 
-const BookingRow = ({ id, turf, customer, time, status, amount }) => (
-    <motion.tr
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="border-b border-white/5 hover:bg-white/5 transition-colors"
-    >
-        <td className="py-4 px-4">
-            <div className="font-bold text-white text-xs truncate max-w-[60px]">#{id.slice(-6)}</div>
-        </td>
-        <td className="py-4 px-4">
-            <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center">
-                    <MapPin className="w-4 h-4 text-slate-400" />
-                </div>
-                <span className="text-sm text-slate-300 font-bold truncate max-w-[100px]">{turf}</span>
-            </div>
-        </td>
-        <td className="py-4 px-4 text-sm text-slate-300">{customer}</td>
-        <td className="py-4 px-4">
-            <div className="flex items-center gap-2 text-sm text-slate-400">
-                <Clock className="w-4 h-4" />
-                {time}
-            </div>
-        </td>
-        <td className="py-4 px-4">
-            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide border ${
-                status === 'Confirmed' ? 'bg-neon-green/10 text-neon-green border-neon-green/20' :
-                status === 'Completed' ? 'bg-neon-blue/10 text-neon-blue border-neon-blue/20' :
-                status === 'No-show' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
-                'bg-red-500/10 text-red-500 border-red-500/20'
-            }`}>
-                {status}
-            </span>
-        </td>
-        <td className="py-4 px-4 font-bold text-white">₹{amount}</td>
-    </motion.tr>
+const Card = ({ title, icon: Icon, action, children, className = '' }) => (
+    <section className={`bg-slate-900 border border-white/5 rounded-3xl overflow-hidden min-w-0 ${className}`}>
+        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
+            <h2 className="text-base sm:text-lg font-black text-white uppercase italic tracking-tight flex items-center gap-2 min-w-0">
+                {Icon && <Icon className="w-5 h-5 text-neon-purple shrink-0" />}
+                <span className="truncate">{title}</span>
+            </h2>
+            {action}
+        </div>
+        {children}
+    </section>
 );
+
+const LinkButton = ({ onClick, children }) => (
+    <button type="button" onClick={onClick} className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-neon-purple hover:underline">
+        {children} <ArrowRight className="w-3.5 h-3.5" />
+    </button>
+);
+
+const statusChip = (b) => {
+    if (b.noShow) return ['No-show', 'bg-red-500/10 text-red-400 border-red-500/20'];
+    if (b.status === 'Completed') return ['Played', 'bg-neon-blue/10 text-neon-blue border-neon-blue/20'];
+    if (b.status === 'Confirmed') return ['Booked', 'bg-neon-green/10 text-neon-green border-neon-green/20'];
+    if (b.status === 'Pending') return ['Pending', 'bg-amber-400/10 text-amber-400 border-amber-400/20'];
+    return [b.status, 'bg-white/5 text-slate-400 border-white/10'];
+};
+
+const tournamentTime = (t) => {
+    const d = new Date(`${t.date} ${t.time || ''}`);
+    return Number.isNaN(d.getTime()) ? new Date(t.date).getTime() || Infinity : d.getTime();
+};
 
 export default function Dashboard() {
     const navigate = useNavigate();
-    const [stats, setStats] = useState({ 
-        revenue: '₹0',
-        net: '₹0',
-        commissionRate: 10,
-        bookings: 0, 
-        customers: 0, 
-        occupancy: '0%',
-        trends: { revenue: 0, bookings: 0, players: 0 }
-    });
-    const [recentBookings, setRecentBookings] = useState([]);
-    const [topTournament, setTopTournament] = useState(null);
-    const [isLoading, setIsLoading] = useState(true);
+    const [arrivals, setArrivals] = useState({ data: null, error: null });
+    const [report, setReport] = useState({ data: null, error: null });
+    const [tournaments, setTournaments] = useState({ data: null, error: null });
+    const [loading, setLoading] = useState(true);
+    const [now, setNow] = useState(() => Date.now());
 
-    const userString = localStorage.getItem('user');
-    const user = userString ? JSON.parse(userString) : null;
-
-    useEffect(() => {
-        const fetchDashboardData = async () => {
-            try {
-                const res = await apiClient.get('/analytics/dashboard');
-                const data = res.data;
-                
-                if (data.success) {
-                    const metrics = data.data;
-
-                    setStats({
-                        revenue: `₹${(metrics.totalRevenue || 0).toLocaleString('en-IN')}`,
-                        net: `₹${(metrics.netEarnings || 0).toLocaleString('en-IN')}`,
-                        commissionRate: metrics.commissionRate ?? 10,
-                        bookings: metrics.totalBookings,
-                        customers: metrics.activePlayers,
-                        occupancy: metrics.occupancyPercentage || '0%',
-                        trends: metrics.trends
-                    });
-                    setRecentBookings(metrics.recentBookings);
-                }
-
-                // Fetch tournaments for spotlight
-                const tRes = await apiClient.get('/tournaments/my-tournaments');
-                if (tRes.data.success && tRes.data.data.length > 0) {
-                    setTopTournament(tRes.data.data[0]);
-                }
-            } catch (err) {
-                console.error("Dashboard data fetch failed", err);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchDashboardData();
+    const user = useMemo(() => {
+        try { return JSON.parse(localStorage.getItem('user')) || {}; } catch { return {}; }
     }, []);
 
+    const load = useCallback(async () => {
+        setLoading(true);
+        const [a, r, t] = await Promise.allSettled([
+            apiClient.get('/bookings/arrivals'),
+            apiClient.get('/analytics/partner-report', { params: { range: '30d' } }),
+            apiClient.get('/tournaments/my-tournaments'),
+        ]);
+        const fail = (res, msg) => ({ data: null, error: res.reason?.response?.data?.message || msg });
+        setArrivals(a.status === 'fulfilled' ? { data: a.value.data.data, error: null } : fail(a, "Couldn't load today's bookings."));
+        setReport(r.status === 'fulfilled' ? { data: r.value.data.data, error: null } : fail(r, "Couldn't load your earnings."));
+        setTournaments(t.status === 'fulfilled' ? { data: t.value.data.data || [], error: null } : fail(t, "Couldn't load your tournaments."));
+        setNow(Date.now());
+        setLoading(false);
+    }, []);
+
+    useEffect(() => { load(); }, [load]);
+
+    // keep "in 25 min" fresh, and the lists current through the day
+    useEffect(() => {
+        const tick = setInterval(() => setNow(Date.now()), 60 * 1000);
+        const refresh = setInterval(() => { if (document.visibilityState !== 'hidden') load(); }, 5 * 60 * 1000);
+        return () => { clearInterval(tick); clearInterval(refresh); };
+    }, [load]);
+
+    const items = arrivals.data?.items || [];
+    const summary = arrivals.data?.summary || { total: 0, checkedIn: 0, waiting: 0, noShows: 0 };
+    const todayEarnings = items.reduce((s, i) => s + (Number(i.venueShare) || 0), 0);
+    const manyVenues = (arrivals.data?.venues || []).length > 1;
+    const next = items
+        .filter((i) => !i.checkedIn && !i.noShow && i.status === 'Confirmed')
+        .filter((i) => !i.start || new Date(i.start).getTime() + 60 * 60000 > now)
+        .slice(0, 6);
+
+    const upcoming = (tournaments.data || [])
+        .filter((t) => ['Upcoming', 'Ongoing'].includes(t.computedStatus || t.status))
+        .sort((a, b) => tournamentTime(a) - tournamentTime(b))
+        .slice(0, 3);
+
+    const totals = report.data?.totals;
+    const prev = report.data?.previous;
+    const latest = report.data?.latest || [];
+
+    const todayLabel = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+
     return (
-        <div className="space-y-8">
+        <div className="space-y-5 sm:space-y-6">
             {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-3xl font-black text-white mb-1 uppercase tracking-tight">
-                        Welcome, <span className="text-neon-purple leading-tight">{user?.first_name || 'Partner'}</span>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">{todayLabel}</p>
+                    <h1 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-tight mt-1 truncate">
+                        {greeting()}, <span className="text-neon-purple">{user.first_name || 'Partner'}</span>
                     </h1>
-                    <p className="text-slate-400">Welcome back to your partner panel.</p>
+                </div>
+                <div className="grid grid-cols-2 sm:flex gap-2">
+                    <button
+                        type="button"
+                        onClick={() => navigate('/partner/scanner')}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-neon-green text-black text-xs font-black uppercase tracking-widest"
+                    >
+                        <Maximize className="w-4 h-4" /> Scanner
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => navigate('/partner/schedule')}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-slate-900 border border-white/10 text-white text-xs font-black uppercase tracking-widest hover:bg-white/5"
+                    >
+                        <LayoutGrid className="w-4 h-4" /> Schedule
+                    </button>
                 </div>
             </div>
 
-            {/* Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <StatCard
-                    icon={IndianRupee}
-                    title="Your earnings"
-                    value={stats.net}
-                    change={stats.trends?.net || 0} trend={stats.trends?.net >= 0 ? 'up' : 'down'} color="neon-green" isLoading={isLoading}
-                />
-                <StatCard
-                    icon={TrendingUp}
-                    title="Paid by players"
-                    value={stats.revenue}
-                    change={stats.trends?.revenue || 0} trend={stats.trends?.revenue >= 0 ? 'up' : 'down'} color="neon-blue" isLoading={isLoading}
-                />
-                <StatCard
-                    icon={Users}
-                    title="Unique Players"
-                    value={stats.customers}
-                    change={stats.trends?.players || 0} trend={stats.trends?.players >= 0 ? 'up' : 'down'} color="neon-purple" isLoading={isLoading}
-                />
-                <StatCard
-                    icon={Clock}
-                    title="Avg. Occupancy"
-                    value={stats.occupancy}
-                    change={stats.trends?.occupancy || 0} trend={stats.trends?.occupancy >= 0 ? 'up' : 'down'} color="neon-pink" isLoading={isLoading}
-                />
+            {/* Today */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <Tile icon={CalendarDays} label="Bookings today" value={summary.total} tone="bg-neon-purple/10 text-neon-purple" loading={loading && !arrivals.data}
+                    sub={summary.noShows ? `${summary.noShows} no-show${summary.noShows === 1 ? '' : 's'}` : null} />
+                <Tile icon={UserCheck} label="Checked in" value={`${summary.checkedIn}/${summary.total}`} tone="bg-neon-green/10 text-neon-green" loading={loading && !arrivals.data}
+                    sub={summary.total ? `${Math.round((summary.checkedIn / summary.total) * 100)}% arrived` : null} />
+                <Tile icon={Clock} label="Still to arrive" value={summary.waiting} tone="bg-amber-400/10 text-amber-400" loading={loading && !arrivals.data}
+                    sub={next[0] ? `Next: ${next[0].time}` : null} />
+                <Tile icon={IndianRupee} label="Today's earnings" value={rupees(todayEarnings)} tone="bg-neon-blue/10 text-neon-blue" loading={loading && !arrivals.data}
+                    sub="Your share of today's bookings" />
+            </div>
+            {arrivals.error && (
+                <p className="text-sm text-red-400 font-medium flex items-center gap-2">
+                    {arrivals.error}
+                    <button type="button" onClick={load} className="inline-flex items-center gap-1 text-xs font-bold underline"><RefreshCcw className="w-3 h-3" /> Retry</button>
+                </p>
+            )}
+
+            <div className="grid gap-5 sm:gap-6 lg:grid-cols-3">
+                {/* Next arrivals */}
+                <Card title="Next arrivals" icon={Users} className="lg:col-span-2" action={<LinkButton onClick={() => navigate('/partner/scanner')}>Open scanner</LinkButton>}>
+                    {loading && !arrivals.data ? (
+                        <div className="px-5 pb-5 space-y-2" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="h-14 rounded-2xl bg-white/5 animate-pulse" />)}</div>
+                    ) : next.length === 0 ? (
+                        <p className="px-5 pb-6 pt-2 text-sm text-slate-500 font-medium">
+                            {summary.total === 0 ? 'No bookings at your venues today.' : 'Everyone booked for today has arrived or their slot is over.'}
+                        </p>
+                    ) : (
+                        <ul className="divide-y divide-white/5 border-t border-white/5">
+                            {next.map((i) => (
+                                <li key={i._id} className="flex items-center gap-3 px-5 py-3">
+                                    <div className="w-[4.5rem] shrink-0">
+                                        <p className="text-sm font-black text-white tabular-nums whitespace-nowrap">{i.time}</p>
+                                        <p className="text-[10px] font-bold text-amber-400 whitespace-nowrap">{startsIn(i.start, now)}</p>
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-sm font-bold text-white truncate">{i.player || 'Walk-in'}</p>
+                                        <p className="text-[11px] text-slate-500 font-medium truncate">
+                                            {[i.courtName, manyVenues ? i.venue : i.sport].filter(Boolean).join(' · ')}
+                                        </p>
+                                    </div>
+                                    <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-bold text-slate-500" title={i.online ? 'Paid online' : 'Pays at the venue'}>
+                                        {i.online ? <Wifi className="w-3.5 h-3.5" /> : <Store className="w-3.5 h-3.5" />}
+                                        <span className="hidden sm:inline">{i.online ? 'Paid online' : 'Pay at venue'}</span>
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </Card>
+
+                {/* Upcoming tournaments */}
+                <Card title="Tournaments" icon={Trophy} action={<LinkButton onClick={() => navigate('/partner/tournaments')}>Manage</LinkButton>}>
+                    {loading && !tournaments.data ? (
+                        <div className="px-5 pb-5 space-y-2" aria-hidden="true">{[0, 1].map((i) => <div key={i} className="h-16 rounded-2xl bg-white/5 animate-pulse" />)}</div>
+                    ) : tournaments.error ? (
+                        <p className="px-5 pb-6 text-sm text-red-400 font-medium">{tournaments.error}</p>
+                    ) : upcoming.length === 0 ? (
+                        <div className="px-5 pb-6 pt-1">
+                            <p className="text-sm text-slate-500 font-medium">No upcoming tournaments.</p>
+                            <button type="button" onClick={() => navigate('/partner/tournaments')} className="mt-3 px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-black uppercase tracking-widest text-white hover:bg-white/10">
+                                Create one
+                            </button>
+                        </div>
+                    ) : (
+                        <ul className="px-5 pb-5 space-y-3">
+                            {upcoming.map((t) => {
+                                const filled = t.totalSlots ? Math.min(100, (Number(t.registeredTeams || 0) / t.totalSlots) * 100) : 0;
+                                return (
+                                    <li key={t._id} className="p-3.5 rounded-2xl bg-white/5 border border-white/5">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <p className="text-sm font-bold text-white truncate">{t.name}</p>
+                                            {(t.computedStatus || t.status) === 'Ongoing' && (
+                                                <span className="shrink-0 px-2 py-0.5 rounded-full bg-neon-green/10 text-neon-green text-[9px] font-black uppercase tracking-wider">Live</span>
+                                            )}
+                                        </div>
+                                        <p className="text-[11px] text-slate-500 font-medium truncate">{t.date}{t.time ? ` · ${t.time}` : ''}</p>
+                                        <div className="mt-2.5 flex items-center gap-3">
+                                            <div className="h-1.5 flex-1 rounded-full bg-slate-950 overflow-hidden">
+                                                <motion.div className="h-full bg-neon-purple rounded-full" initial={{ width: 0 }} animate={{ width: `${filled}%` }} transition={{ duration: 0.6 }} />
+                                            </div>
+                                            <span className="text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">{t.registeredTeams || 0}/{t.totalSlots} teams</span>
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+                </Card>
             </div>
 
-            {/* Main Content Area */}
-            <div className="grid lg:grid-cols-3 gap-8">
-
-                {/* Recent Bookings Table */}
-                <div className="lg:col-span-2 bg-slate-900 border border-white/5 rounded-3xl p-6 overflow-hidden">
-                    <div className="flex justify-between items-center mb-6">
-                        <h2 className="text-xl font-bold text-white uppercase tracking-tight">Recent Activity</h2>
-                        <button onClick={() => navigate('/partner/bookings')} className="text-sm font-bold text-neon-purple hover:text-white transition-colors flex items-center gap-1">
-                            View All Bookings <ArrowRight className="w-4 h-4" />
-                        </button>
-                    </div>
-
-                    <div className="overflow-x-auto -mx-6 px-6">
-                        <table className="w-full">
-                            <thead>
-                                <tr className="text-left text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-white/5">
-                                    <th className="pb-4 px-4">ID</th>
-                                    <th className="pb-4 px-4">Venue</th>
-                                    <th className="pb-4 px-4">Player</th>
-                                    <th className="pb-4 px-4">Schedule</th>
-                                    <th className="pb-4 px-4">Status</th>
-                                    <th className="pb-4 px-4">Your share</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {isLoading ? (
-                                    <tr><td colSpan="7" className="py-8 text-center text-slate-500">Getting your data...</td></tr>
-                                ) : recentBookings.length === 0 ? (
-                                    <tr><td colSpan="7" className="py-12 text-center text-slate-500">No recent activity.</td></tr>
+            {/* Last 30 days */}
+            <Card title="Last 30 days" icon={TrendingUp} action={<LinkButton onClick={() => navigate('/partner/analytics')}>Analytics</LinkButton>}>
+                {report.error ? (
+                    <p className="px-5 pb-6 text-sm text-red-400 font-medium">{report.error}</p>
+                ) : (
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-white/5 border-t border-white/5">
+                        {[
+                            { label: 'Your earnings', value: totals && rupees(totals.net), change: <Change now={totals?.net} before={prev?.net} /> },
+                            { label: 'Bookings played', value: totals?.bookings, change: <Change now={totals?.bookings} before={prev?.bookings} /> },
+                            { label: 'Players', value: totals?.players, change: <Change now={totals?.players} before={prev?.players} /> },
+                            { label: 'Occupancy', value: totals && `${totals.occupancy}%`, change: <Change now={totals?.occupancy} before={prev?.occupancy} points /> },
+                        ].map((s) => (
+                            <div key={s.label} className="bg-slate-900 p-4 sm:p-5 min-w-0">
+                                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{s.label}</p>
+                                {loading && !report.data ? (
+                                    <div className="mt-1 h-7 w-16 rounded-lg bg-white/5 animate-pulse" />
                                 ) : (
-                                    recentBookings.map((b) => (
-                                        <BookingRow 
-                                            key={b._id} 
-                                            id={b._id} 
-                                            turf={b.turfName} 
-                                            customer={b.user} 
-                                            time={b.date} 
-                                            status={b.noShow ? 'No-show' : b.status}
-                                            amount={b.venueShare ?? 0} 
-                                        />
-                                    ))
+                                    <p className="mt-0.5 text-xl sm:text-2xl font-black text-white tabular-nums truncate">{s.value ?? '—'}</p>
                                 )}
-                            </tbody>
-                        </table>
+                                <div className="h-4 mt-0.5">{s.change}</div>
+                            </div>
+                        ))}
                     </div>
-                </div>
+                )}
+            </Card>
 
-                {/* Right Column: Tournament Spotlight */}
-                <div className="space-y-6">
-                    <div className="bg-slate-900 border border-white/5 rounded-3xl p-6 relative overflow-hidden group">
-                        <div className="absolute top-0 right-0 p-6 opacity-5 group-hover:scale-110 transition-transform">
-                            <Trophy className="w-24 h-24 text-neon-purple" />
-                        </div>
-                        
-                        <div className="relative z-10">
-                            <h3 className="text-lg font-black text-white mb-6 uppercase italic tracking-tighter flex items-center gap-2">
-                                <Target className="w-5 h-5 text-neon-purple" /> Live Championship
-                            </h3>
-
-                            {isLoading ? (
-                                <div className="space-y-4">
-                                    <div className="h-4 bg-white/5 rounded w-3/4 animate-pulse" />
-                                    <div className="h-20 bg-white/5 rounded-2xl animate-pulse" />
-                                </div>
-                            ) : !topTournament ? (
-                                <div className="py-10 text-center text-slate-500">
-                                    <p className="text-xs font-bold uppercase tracking-widest mb-4">No Active Championships</p>
-                                    <button onClick={() => navigate('/partner/tournaments')} className="px-4 py-2 bg-white/5 rounded-lg text-[10px] font-black hover:bg-white/10 transition-all">CREATE NOW</button>
-                                </div>
-                            ) : (
-                                <div className="space-y-6">
-                                    <div>
-                                        <h4 className="text-xl font-black text-white group-hover:text-neon-purple transition-colors truncate">{topTournament.name}</h4>
-                                        <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-1">{topTournament.category} • {topTournament.location}</p>
+            {/* Latest bookings */}
+            <Card title="Latest bookings" icon={CalendarDays} action={<LinkButton onClick={() => navigate('/partner/bookings')}>All bookings</LinkButton>}>
+                {loading && !report.data ? (
+                    <div className="px-5 pb-5 space-y-2" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="h-12 rounded-2xl bg-white/5 animate-pulse" />)}</div>
+                ) : latest.length === 0 ? (
+                    <p className="px-5 pb-6 pt-1 text-sm text-slate-500 font-medium">No bookings yet.</p>
+                ) : (
+                    <ul className="divide-y divide-white/5 border-t border-white/5">
+                        {latest.map((b) => {
+                            const [chip, chipClass] = statusChip(b);
+                            return (
+                                <li key={b._id} className="flex items-center gap-3 px-5 py-3">
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-sm font-bold text-white truncate">{b.player}</p>
+                                        <p className="text-[11px] text-slate-500 font-medium truncate">
+                                            {[b.date, b.time, b.court, (report.data?.venueCount || 0) > 1 ? b.venue : null].filter(Boolean).join(' · ')}
+                                        </p>
                                     </div>
-
-                                    <div className="bg-white/5 border border-white/5 rounded-2xl p-4">
-                                        <div className="flex justify-between items-end mb-2">
-                                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Registration Status</span>
-                                            <span className="text-sm font-black text-white italic">{topTournament.registeredTeams}/{topTournament.totalSlots} SQUADS</span>
-                                        </div>
-                                        <div className="h-3 bg-slate-950 rounded-full overflow-hidden border border-white/5">
-                                            <motion.div 
-                                                initial={{ width: 0 }}
-                                                animate={{ width: `${(topTournament.registeredTeams / topTournament.totalSlots) * 100}%` }}
-                                                className="h-full bg-gradient-to-r from-neon-purple to-fuchsia-600 shadow-[0_0_15px_rgba(168,85,247,0.5)]" 
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <button onClick={() => navigate('/partner/tournaments')} className="w-full py-4 bg-white/5 hover:bg-white/10 text-white font-black uppercase tracking-widest text-[10px] rounded-xl border border-white/5 transition-all text-center">
-                                        MANAGE CHAMPIONSHIP
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="bg-gradient-to-br from-neon-blue/10 to-indigo-600/10 border border-neon-blue/20 rounded-3xl p-6">
-                        <h3 className="text-lg font-black text-white mb-2 uppercase italic tracking-tighter">System Health</h3>
-                        <div className="flex items-center gap-2 mb-4">
-                            <div className="w-2 h-2 rounded-full bg-neon-green shadow-[0_0_8px_rgba(57,255,20,0.5)] animate-pulse" />
-                            <span className="text-[10px] font-black text-neon-green uppercase tracking-widest">All Core Systems Optimal</span>
-                        </div>
-                        <p className="text-xs text-slate-400 font-medium leading-relaxed">Our systems are running smoothly. All booking data is synchronized and secure.</p>
-                    </div>
-                </div>
-
-            </div>
+                                    <span className={`shrink-0 px-2.5 py-1 rounded-full border text-[10px] font-black uppercase tracking-wider ${chipClass}`}>{chip}</span>
+                                    <span className="shrink-0 w-16 text-right text-sm font-black text-white tabular-nums">{rupees(b.venueShare)}</span>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+            </Card>
         </div>
     );
 }

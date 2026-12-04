@@ -166,7 +166,7 @@ export default function PartnerLayout() {
         <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-neon-purple selection:text-white flex overflow-x-clip">
 
             {/* Background Ambience */}
-            <div className="fixed inset-0 pointer-events-none z-0">
+            <div className="fixed inset-0 pointer-events-none z-0 print:hidden">
                 <div className="absolute top-0 left-0 w-[500px] h-[500px] max-w-full bg-neon-purple/5 rounded-full blur-[120px]" />
                 <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: `url(${carbonFibrePattern})` }} />
             </div>
@@ -191,7 +191,7 @@ export default function PartnerLayout() {
             <aside
                 id="partner-menu"
                 aria-label="Partner menu"
-                className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] flex flex-col bg-slate-900 border-r border-white/10
+                className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] flex flex-col bg-slate-900 border-r border-white/10 print:hidden
                     transition-[transform,visibility] duration-300 ease-out
                     lg:sticky lg:top-0 lg:z-20 lg:h-screen lg:w-64 lg:max-w-none lg:shrink-0 lg:bg-slate-900/50 lg:backdrop-blur-xl lg:translate-x-0 lg:visible lg:transition-none
                     ${menuOpen ? 'translate-x-0 visible shadow-2xl' : '-translate-x-full invisible'}`}
@@ -262,7 +262,7 @@ export default function PartnerLayout() {
             <div className="flex-1 flex flex-col relative min-w-0">
 
                 {/* Topbar */}
-                <header className="h-16 sm:h-20 border-b border-white/10 flex items-center gap-3 sm:gap-4 px-4 sm:px-6 lg:px-8 bg-slate-900/80 lg:bg-slate-900/30 backdrop-blur-md sticky top-0 z-30">
+                <header className="print:hidden h-16 sm:h-20 border-b border-white/10 flex items-center gap-3 sm:gap-4 px-4 sm:px-6 lg:px-8 bg-slate-900/80 lg:bg-slate-900/30 backdrop-blur-md sticky top-0 z-30">
                     <button
                         ref={menuButtonRef}
                         type="button"
@@ -409,7 +409,7 @@ export default function PartnerLayout() {
                 {/* Page Content */}
                 <main
                     key={location.pathname}
-                    className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8"
+                    className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 print:p-0"
                 >
                     <Suspense fallback={<PremiumLoader />}>
                         <Outlet />
