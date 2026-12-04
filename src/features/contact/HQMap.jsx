@@ -30,7 +30,7 @@ export default function HQMap() {
             zoomControl={false}
             attributionControl
             className="hq-map w-full h-full"
-            style={{ background: '#0b1220' }}
+            style={{ background: 'rgb(var(--c-slate-950))' }}
         >
             <TileLayer
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

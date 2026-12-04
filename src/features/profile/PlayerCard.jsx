@@ -76,7 +76,7 @@ export default function PlayerCard({ user, photo }) {
 
     return (
         <div className="flex flex-col items-center">
-            <div className="relative w-full max-w-[320px]" style={{ perspective: 1200 }}>
+            <div className="keep-dark relative w-full max-w-[320px]" style={{ perspective: 1200 }}>
                 {/* tier glow behind the card */}
                 <div className="absolute inset-6 rounded-[40px] blur-3xl opacity-70 pointer-events-none" style={{ background: style.glow }} />
 

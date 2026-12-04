@@ -73,7 +73,7 @@ export default function Tournaments() {
                                     src={t.image || 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&q=80'} 
                                     className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 opacity-60" 
                                 />
-                                <div className="absolute inset-0 bg-gradient-to-tr from-slate-950/80 to-transparent" />
+                                <div className="keep-dark absolute inset-0 bg-gradient-to-tr from-slate-950/80 to-transparent" />
                             </div>
 
                             <div className="flex-1 flex flex-col justify-between">

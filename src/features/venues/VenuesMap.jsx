@@ -15,9 +15,9 @@ const CLUSTER_PX = 46;     // pins closer than this on screen merge into one bub
 const SPREAD_ZOOM = 16;    // from this zoom on, pins never merge; ones on the same spot fan out instead
 const FOCUS_ZOOM = 14;     // zoom used when flying to a venue picked from the list
 
-const GREEN = '#39ff14';
-const INK = '#0f172a';
-const EDGE = 'rgba(255,255,255,.25)';
+const GREEN = 'rgb(var(--c-neon-green))'; // theme colours, so pins follow light/dark
+const INK = 'rgb(var(--c-slate-900))';
+const EDGE = 'rgb(var(--c-white) / .25)';
 
 // Price pill with a small pointer; the active venue turns neon green and grows.
 // dx/dy shift the pin in pixels (used to fan out venues that share a spot).
@@ -27,7 +27,7 @@ const pricePin = (price, active, dx = 0, dy = 0) => L.divIcon({
     iconAnchor: [0, 0],
     html: `
         <div class="vm-pin" style="transform:translate(calc(-50% + ${dx}px),calc(-100% + ${dy}px)) scale(${active ? 1.15 : 1})">
-            <div class="vm-pill" style="background:${active ? GREEN : INK};color:${active ? '#000' : '#fff'};border-color:${active ? GREEN : EDGE};${active ? `box-shadow:0 6px 18px rgba(0,0,0,.45),0 0 18px rgba(57,255,20,.6)` : ''}">₹${escapeHtml(price)}</div>
+            <div class="vm-pill" style="background:${active ? GREEN : INK};color:${active ? 'rgb(var(--c-black))' : 'rgb(var(--c-white))'};border-color:${active ? GREEN : EDGE};${active ? `box-shadow:0 6px 18px rgba(0,0,0,.45),0 0 18px rgba(57,255,20,.6)` : ''}">₹${escapeHtml(price)}</div>
             <div class="vm-tip" style="background:${active ? GREEN : INK};border-color:${active ? GREEN : EDGE}"></div>
         </div>`
 });
@@ -157,7 +157,7 @@ export default function VenuesMap({ venues, activeId, followId, onSelect, classN
                 scrollWheelZoom
                 zoomControl
                 className="w-full h-full"
-                style={{ background: '#0b1220' }}
+                style={{ background: 'rgb(var(--c-slate-950))' }}
             >
                 <TileLayer
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
