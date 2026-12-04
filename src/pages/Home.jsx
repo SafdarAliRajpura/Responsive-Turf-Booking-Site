@@ -139,7 +139,7 @@ export default function Home() {
 
 
     return (
-        <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-neon-green selection:text-black overflow-x-hidden">
+        <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-neon-green selection:text-black overflow-x-clip">
 
             {/* Background Ambience */}
             <div className="fixed inset-0 pointer-events-none">
