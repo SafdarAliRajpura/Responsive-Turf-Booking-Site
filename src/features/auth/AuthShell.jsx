@@ -82,7 +82,7 @@ export default function AuthShell({ mode, asideKey = mode, accent, celebrate = f
     return (
         <div className="relative min-h-screen w-full bg-slate-950 text-white font-sans selection:bg-neon-green selection:text-black lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
             {/* Visual panel: large screens only */}
-            <aside className="hidden lg:block sticky top-0 h-screen overflow-hidden border-r border-white/5 bg-[radial-gradient(ellipse_at_50%_40%,#0f172a,#020617_70%)]">
+            <aside className="keep-dark hidden lg:block sticky top-0 h-screen overflow-hidden border-r border-white/5 bg-[radial-gradient(ellipse_at_50%_40%,#0f172a,#020617_70%)]">
                 <Photos mode={mode} opacity={0.07} />
                 {/* The scene keeps to the top part, so the headline below always reads cleanly */}
                 <div className="absolute inset-x-0 top-0 h-[62%]">

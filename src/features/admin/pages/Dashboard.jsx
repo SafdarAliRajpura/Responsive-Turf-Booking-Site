@@ -7,6 +7,7 @@ import {
     FileText, Zap, Share2, Target, Activity, Loader2, CheckCircle
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { useChartColors } from '../../../utils/chartTheme';
 import { API_BASE_URL } from '../../../config';
 
 const StatCard = ({ title, value, trend, trendValue, icon: Icon, color, isLoading }) => {
@@ -53,6 +54,7 @@ const StatCard = ({ title, value, trend, trendValue, icon: Icon, color, isLoadin
 };
 
 export default function Dashboard() {
+    const chart = useChartColors('blue');
     const navigate = useNavigate();
     const [stats, setStats] = useState({ 
         revenue: 0, 
@@ -213,26 +215,26 @@ export default function Dashboard() {
                             <AreaChart data={stats.chartData}>
                                 <defs>
                                     <linearGradient id="colorAdminRev" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#60a5fa" stopOpacity={0.3} />
-                                        <stop offset="95%" stopColor="#60a5fa" stopOpacity={0} />
+                                        <stop offset="5%" stopColor={chart.line} stopOpacity={0.3} />
+                                        <stop offset="95%" stopColor={chart.line} stopOpacity={0} />
                                     </linearGradient>
                                 </defs>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#ffffff05" vertical={false} />
-                                <XAxis dataKey="name" stroke="#475569" fontSize={10} tickLine={false} axisLine={false} fontWeight={900} dy={10} />
-                                <YAxis stroke="#475569" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(value) => `₹${value}`} fontWeight={900} width={60} />
+                                <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} vertical={false} />
+                                <XAxis dataKey="name" stroke={chart.axis} fontSize={10} tickLine={false} axisLine={false} fontWeight={900} dy={10} />
+                                <YAxis stroke={chart.axis} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(value) => `₹${value}`} fontWeight={900} width={60} />
                                 <Tooltip
-                                    contentStyle={{ backgroundColor: '#020617', borderColor: '#ffffff10', borderRadius: '16px', border: '1px solid #ffffff10' }}
-                                    itemStyle={{ color: '#fff', fontWeight: '900', fontSize: '12px' }}
-                                    cursor={{ stroke: '#60a5fa', strokeWidth: 2 }}
+                                    contentStyle={{ backgroundColor: chart.tooltipBg, borderRadius: '16px', border: `1px solid ${chart.tooltipBorder}` }}
+                                    itemStyle={{ color: chart.tooltipText, fontWeight: '900', fontSize: '12px' }}
+                                    cursor={{ stroke: chart.line, strokeWidth: 2 }}
                                 />
                                 <Area 
                                     type="monotone" 
                                     dataKey="revenue" 
-                                    stroke="#60a5fa" 
+                                    stroke={chart.line} 
                                     strokeWidth={4} 
                                     fillOpacity={1} 
                                     fill="url(#colorAdminRev)" 
-                                    dot={{ r: 4, fill: '#60a5fa', strokeWidth: 2, stroke: '#020617' }}
+                                    dot={{ r: 4, fill: chart.line, strokeWidth: 2, stroke: chart.dotRing }}
                                     activeDot={{ r: 6, strokeWidth: 0 }}
                                 />
                             </AreaChart>

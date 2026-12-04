@@ -33,7 +33,7 @@
 }
 
 .vm-pin:hover .vm-pill {
-    border-color: #39ff14 !important;
+    border-color: rgb(var(--c-neon-green)) !important;
 }
 
 .vm-cluster {
@@ -45,10 +45,10 @@
     align-items: center;
     justify-content: center;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.92);
+    background: rgb(var(--c-slate-900) / 0.92);
     border: 2px solid rgba(57, 255, 20, 0.7);
     box-shadow: 0 0 0 6px rgba(57, 255, 20, 0.12), 0 8px 22px rgba(0, 0, 0, 0.5);
-    color: #fff;
+    color: rgb(var(--c-white));
     font: 900 14px/1 system-ui, sans-serif;
     transition: transform 0.2s;
 }
@@ -58,28 +58,33 @@
 }
 
 .vm-cluster-active {
-    background: #39ff14;
-    color: #000;
+    background: rgb(var(--c-neon-green));
+    color: rgb(var(--c-black));
     box-shadow: 0 0 0 6px rgba(57, 255, 20, 0.25), 0 0 22px rgba(57, 255, 20, 0.6);
 }
 
 /* Map controls in the site's dark style */
 .vm-map .leaflet-control-zoom a {
-    background: #0f172a;
-    color: #fff;
-    border-color: rgba(255, 255, 255, 0.1);
+    background: rgb(var(--c-slate-900));
+    color: rgb(var(--c-white));
+    border-color: rgb(var(--c-white) / 0.1);
 }
 
 .vm-map .leaflet-control-zoom a:hover {
-    background: #39ff14;
-    color: #000;
+    background: rgb(var(--c-neon-green));
+    color: rgb(var(--c-black));
 }
 
 .vm-map .leaflet-control-attribution {
-    background: rgba(2, 6, 23, 0.7);
-    color: #64748b;
+    background: rgb(var(--c-slate-950) / 0.7);
+    color: rgb(var(--c-slate-500));
 }
 
 .vm-map .leaflet-control-attribution a {
-    color: #94a3b8;
+    color: rgb(var(--c-slate-400));
+}
+
+/* Light mode: show the map in its normal colours */
+:root[data-theme="light"] .vm-dark-tiles {
+    filter: none;
 }
