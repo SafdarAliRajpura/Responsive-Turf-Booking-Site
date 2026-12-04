@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, Plus, MapPin, Calendar, Users, IndianRupee, Clock, X, Trash2, Edit, CheckCircle, Upload, Image as ImageIcon, Loader2, User as UserIcon, AlertTriangle } from 'lucide-react';
+import { Trophy, Plus, MapPin, Calendar, Users, IndianRupee, Clock, X, Trash2, Edit, CheckCircle, Upload, Image as ImageIcon, Loader2, User as UserIcon, AlertTriangle, Ban } from 'lucide-react';
 import Toast from '../../../components/ui/Toast';
 import apiClient from '../../../utils/apiClient';
 
-const TournamentCard = ({ tournament, onEdit, onDelete, index, onViewRoster }) => (
+const shownStatus = (t) => t.computedStatus || t.status;
+
+const TournamentCard = ({ tournament, onEdit, onDelete, onCancel, index, onViewRoster }) => (
     <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -20,11 +22,12 @@ const TournamentCard = ({ tournament, onEdit, onDelete, index, onViewRoster }) =
             />
             <div className="absolute top-4 left-4 z-20">
                 <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest backdrop-blur-md border ${
-                    tournament.status === 'Upcoming' ? 'bg-neon-blue/20 text-neon-blue border-neon-blue/30' :
-                    tournament.status === 'Ongoing' ? 'bg-neon-green/20 text-neon-green border-neon-green/30' :
+                    shownStatus(tournament) === 'Upcoming' ? 'bg-neon-blue/20 text-neon-blue border-neon-blue/30' :
+                    shownStatus(tournament) === 'Ongoing' ? 'bg-neon-green/20 text-neon-green border-neon-green/30' :
+                    shownStatus(tournament) === 'Cancelled' ? 'bg-red-500/20 text-red-300 border-red-500/30' :
                     'bg-slate-500/20 text-slate-300 border-slate-500/30'
                 }`}>
-                    {tournament.status}
+                    {shownStatus(tournament)}
                 </span>
             </div>
             <div className="absolute bottom-4 left-4 z-20">
@@ -74,14 +77,30 @@ const TournamentCard = ({ tournament, onEdit, onDelete, index, onViewRoster }) =
                     </button>
                 </div>
                 <div className="flex gap-2">
-                    <button 
-                        onClick={() => onEdit(tournament)}
-                        className="p-2 hover:bg-neon-blue/10 rounded-xl text-slate-400 hover:text-neon-blue transition-all"
-                    >
-                        <Edit className="w-4 h-4" />
-                    </button>
-                    <button 
-                        onClick={() => onDelete(tournament._id)}
+                    {shownStatus(tournament) !== 'Cancelled' && (
+                        <button
+                            onClick={() => onEdit(tournament)}
+                            title="Edit tournament"
+                            aria-label="Edit tournament"
+                            className="p-2 hover:bg-neon-blue/10 rounded-xl text-slate-400 hover:text-neon-blue transition-all"
+                        >
+                            <Edit className="w-4 h-4" />
+                        </button>
+                    )}
+                    {!['Cancelled', 'Completed'].includes(shownStatus(tournament)) && (
+                        <button
+                            onClick={() => onCancel(tournament)}
+                            title="Cancel tournament and refund teams"
+                            aria-label="Cancel tournament"
+                            className="p-2 hover:bg-orange-500/10 rounded-xl text-slate-400 hover:text-orange-400 transition-all"
+                        >
+                            <Ban className="w-4 h-4" />
+                        </button>
+                    )}
+                    <button
+                        onClick={() => onDelete(tournament)}
+                        title="Delete tournament"
+                        aria-label="Delete tournament"
                         className="p-2 hover:bg-red-500/10 rounded-xl text-slate-400 hover:text-red-500 transition-all"
                     >
                         <Trash2 className="w-4 h-4" />
@@ -105,6 +124,9 @@ export default function Tournaments() {
     const [isLoadingRoster, setIsLoadingRoster] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [tournamentToDelete, setTournamentToDelete] = useState(null);
+    // 'delete' = remove a tournament nobody has entered; 'cancel' = call it off and refund the teams
+    const [removeMode, setRemoveMode] = useState('delete');
+    const [cancelReason, setCancelReason] = useState('');
     const [toast, setToast] = useState({ message: null, type: 'info' });
     
     const initialFormState = {
@@ -230,8 +252,12 @@ export default function Tournaments() {
         }
     };
 
-    const openDeleteModal = (id) => {
-        setTournamentToDelete(id);
+    const openRemoveModal = (tournament, mode) => {
+        setTournamentToDelete(tournament);
+        setCancelReason('');
+        // Teams have entered: deleting isn't allowed, cancelling (with refunds) is
+        const hasTeams = Number(tournament.registeredTeams || 0) > 0 && shownStatus(tournament) !== 'Cancelled';
+        setRemoveMode(mode === 'cancel' || hasTeams ? 'cancel' : 'delete');
         setIsDeleteModalOpen(true);
     };
 
@@ -239,22 +265,44 @@ export default function Tournaments() {
         if (!tournamentToDelete) return;
         setIsSubmitting(true);
         try {
-            const res = await apiClient.delete(`/tournaments/${tournamentToDelete}`);
+            const res = await apiClient.delete(`/tournaments/${tournamentToDelete._id}`);
             if (res.data.success) {
-                setToast({ message: "Championship Voided Successfully", type: "success" });
+                setToast({ message: `${tournamentToDelete.name} was deleted.`, type: "success" });
                 setIsDeleteModalOpen(false);
                 fetchMyTournaments();
             }
         } catch (err) {
-            setToast({ message: "Decommissioning Failed: Authorized systems busy", type: "error" });
+            if (err.response?.data?.code === 'HAS_TEAMS') {
+                // Someone entered since the list loaded: offer the cancel-and-refund route instead
+                setRemoveMode('cancel');
+                fetchMyTournaments();
+            }
+            setToast({ message: err.response?.data?.message || "Couldn't delete the tournament. Please try again.", type: "error" });
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    const handleDelete = async (id) => {
-        openDeleteModal(id);
+    const confirmCancel = async () => {
+        if (!tournamentToDelete) return;
+        setIsSubmitting(true);
+        try {
+            const res = await apiClient.post(`/tournaments/${tournamentToDelete._id}/cancel`, { reason: cancelReason.trim() || undefined });
+            if (res.data.success) {
+                setToast({ message: res.data.message || `${tournamentToDelete.name} is cancelled.`, type: "success" });
+                setIsDeleteModalOpen(false);
+                fetchMyTournaments();
+            }
+        } catch (err) {
+            setToast({ message: err.response?.data?.message || "Couldn't cancel the tournament. Please try again.", type: "error" });
+            fetchMyTournaments();
+        } finally {
+            setIsSubmitting(false);
+        }
     };
+
+    const handleDelete = (tournament) => openRemoveModal(tournament, 'delete');
+    const handleCancel = (tournament) => openRemoveModal(tournament, 'cancel');
 
     const handleImageUpload = (e) => {
         const file = e.target.files[0];
@@ -321,7 +369,8 @@ export default function Tournaments() {
                             key={t._id} 
                             tournament={t} 
                             index={i} 
-                            onDelete={handleDelete} 
+                            onDelete={handleDelete}
+                            onCancel={handleCancel}
                             onEdit={openEditModal} 
                             onViewRoster={handleViewRoster}
                         />
@@ -644,8 +693,8 @@ export default function Tournaments() {
                             initial={{ opacity: 0 }} 
                             animate={{ opacity: 1 }} 
                             exit={{ opacity: 0 }}
-                            className="absolute inset-0 bg-slate-950/95 backdrop-blur-xl" 
-                            onClick={() => setIsDeleteModalOpen(false)}
+                            className="absolute inset-0 bg-slate-950/95 backdrop-blur-xl"
+                            onClick={() => !isSubmitting && setIsDeleteModalOpen(false)}
                         />
                         <motion.div
                             initial={{ scale: 0.9, opacity: 0, y: 50 }}
@@ -662,27 +711,50 @@ export default function Tournaments() {
                                 </div>
                                 
                                 <h2 className="text-3xl font-black text-white italic tracking-tighter uppercase mb-2">
-                                    Delete <span className="text-red-500">Tournament?</span>
+                                    {removeMode === 'cancel' ? <>Cancel <span className="text-red-500">Tournament?</span></> : <>Delete <span className="text-red-500">Tournament?</span></>}
                                 </h2>
-                                
-                                <p className="text-slate-400 text-sm font-medium leading-relaxed mb-8 px-4">
-                                    Are you sure? This will permanently remove the tournament and all registered team data. This cannot be undone.
-                                </p>
+
+                                {removeMode === 'cancel' ? (
+                                    <>
+                                        <p className="text-slate-400 text-sm font-medium leading-relaxed mb-4 px-2">
+                                            {Number(tournamentToDelete?.registeredTeams || 0) > 0
+                                                ? `${tournamentToDelete.registeredTeams} team${Number(tournamentToDelete.registeredTeams) === 1 ? ' has' : 's have'} entered ${tournamentToDelete?.name}. Every team that paid gets its full entry fee back, and all teams are told by notification and email.`
+                                                : `No teams have entered ${tournamentToDelete?.name} yet. Cancelling closes registration for good.`}
+                                            {' '}This can't be undone.
+                                        </p>
+                                        <label htmlFor="tournament-cancel-reason" className="block text-left text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">
+                                            Reason for the teams (optional)
+                                        </label>
+                                        <textarea
+                                            id="tournament-cancel-reason"
+                                            value={cancelReason}
+                                            onChange={(e) => setCancelReason(e.target.value.slice(0, 200))}
+                                            rows={2}
+                                            placeholder="e.g. Not enough teams signed up"
+                                            className="w-full mb-6 bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-red-500/50 resize-none"
+                                        />
+                                    </>
+                                ) : (
+                                    <p className="text-slate-400 text-sm font-medium leading-relaxed mb-8 px-4">
+                                        Permanently remove {tournamentToDelete?.name || 'this tournament'}? This can't be undone.
+                                    </p>
+                                )}
 
                                 <div className="space-y-3">
-                                    <button 
-                                        onClick={confirmDelete}
+                                    <button
+                                        onClick={removeMode === 'cancel' ? confirmCancel : confirmDelete}
                                         disabled={isSubmitting}
-                                        className="w-full py-4 bg-red-500 hover:bg-white text-white hover:text-red-600 font-black uppercase tracking-widest text-xs rounded-2xl transition-all shadow-2xl shadow-red-500/20 flex items-center justify-center gap-2"
+                                        className="w-full py-4 bg-red-500 hover:bg-white text-white hover:text-red-600 font-black uppercase tracking-widest text-xs rounded-2xl transition-all shadow-2xl shadow-red-500/20 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-wait"
                                     >
-                                        {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : "YES, DELETE IT"}
+                                        {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : removeMode === 'cancel' ? 'Cancel tournament' : 'Yes, delete it'}
                                     </button>
-                                    
-                                    <button 
+
+                                    <button
+                                        disabled={isSubmitting}
                                         onClick={() => setIsDeleteModalOpen(false)}
                                         className="w-full py-4 bg-white/5 hover:bg-white/10 text-slate-500 hover:text-white font-black uppercase tracking-widest text-xs rounded-2xl transition-all border border-white/5"
                                     >
-                                        NO, KEEP IT
+                                        Go back
                                     </button>
                                 </div>
                             </div>
