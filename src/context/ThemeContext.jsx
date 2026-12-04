@@ -1,71 +1,94 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 
-// Light / dark mode.
-// The choice ('dark' | 'light' | 'system') is saved per browser under THEME_KEY.
-// public/index.html applies the saved choice before React loads so there's no flash.
+// Light / dark mode. Dark is the default (the brand look).
+// The choice is saved per browser under THEME_KEY; public/index.html applies it
+// before React loads so the page never flashes the wrong theme.
 export const THEME_KEY = 'theme';
-const DEFAULT_CHOICE = 'dark';
-const CHOICES = ['dark', 'light', 'system'];
+const THEMES = ['dark', 'light'];
+const DEFAULT_THEME = 'dark';
 const META_COLORS = { dark: '#020617', light: '#f1f5f9' };
+// How long the floodlight takes to sweep the page (ms)
+const SWITCH_MS = { light: 950, dark: 800 };
 
-const readChoice = () => {
+const readTheme = () => {
     try {
         const saved = localStorage.getItem(THEME_KEY);
-        return CHOICES.includes(saved) ? saved : DEFAULT_CHOICE;
+        return THEMES.includes(saved) ? saved : DEFAULT_THEME;
     } catch {
-        return DEFAULT_CHOICE;
+        return DEFAULT_THEME;
     }
 };
 
-const systemTheme = () =>
-    (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-
 const applyTheme = (theme) => {
-    const root = document.documentElement;
-    root.dataset.theme = theme;
+    document.documentElement.dataset.theme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', META_COLORS[theme]);
 };
 
-const ThemeContext = createContext({
-    choice: DEFAULT_CHOICE,
-    theme: 'dark',
-    setChoice: () => {},
-    toggle: () => {},
-});
+const saveTheme = (theme) => {
+    applyTheme(theme);
+    try { localStorage.setItem(THEME_KEY, theme); } catch { /* private mode: still switch for this visit */ }
+};
+
+/** How far the light has to travel from (x, y) to reach the farthest corner of the screen. */
+export const revealRadius = (x, y, w, h) => Math.ceil(Math.hypot(Math.max(x, w - x), Math.max(y, h - y)));
+
+let currentSwitch = null;
+
+const ThemeContext = createContext({ theme: DEFAULT_THEME, switchTheme: () => {}, toggle: () => {} });
 
 export function ThemeProvider({ children }) {
-    const [choice, setChoiceState] = useState(readChoice);
-    const [system, setSystem] = useState(systemTheme);
-    const theme = choice === 'system' ? system : choice;
-
-    // Follow the device while "system" is chosen
-    useEffect(() => {
-        if (!window.matchMedia) return undefined;
-        const mq = window.matchMedia('(prefers-color-scheme: light)');
-        const onChange = () => setSystem(mq.matches ? 'light' : 'dark');
-        mq.addEventListener ? mq.addEventListener('change', onChange) : mq.addListener(onChange);
-        return () => (mq.removeEventListener ? mq.removeEventListener('change', onChange) : mq.removeListener(onChange));
-    }, []);
+    const [theme, setTheme] = useState(readTheme);
 
     useEffect(() => { applyTheme(theme); }, [theme]);
 
     // Keep other open tabs in step
     useEffect(() => {
-        const onStorage = (e) => { if (e.key === THEME_KEY) setChoiceState(readChoice()); };
+        const onStorage = (e) => { if (e.key === THEME_KEY) setTheme(readTheme()); };
         window.addEventListener('storage', onStorage);
         return () => window.removeEventListener('storage', onStorage);
     }, []);
 
-    const setChoice = useCallback((next) => {
-        if (!CHOICES.includes(next)) return;
-        try { localStorage.setItem(THEME_KEY, next); } catch { /* private mode: still switch for this visit */ }
-        setChoiceState(next);
+    /**
+     * Switch like floodlights: going to light, light floods out from `origin` (the toggle)
+     * until the page is lit; going to dark, the lit page shrinks back into it.
+     * Uses the View Transitions API; browsers without it, or visitors who prefer
+     * reduced motion, get an instant switch.
+     */
+    const switchTheme = useCallback((next, origin) => {
+        if (!THEMES.includes(next)) return;
+        const commit = () => { saveTheme(next); flushSync(() => setTheme(next)); };
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!document.startViewTransition || reduced) {
+            commit();
+            return;
+        }
+
+        const root = document.documentElement;
+        const x = origin?.x ?? window.innerWidth - 40;
+        const y = origin?.y ?? 32;
+        root.style.setProperty('--switch-x', `${x}px`);
+        root.style.setProperty('--switch-y', `${y}px`);
+        // the extra 160px lets the soft edge clear the corner
+        root.style.setProperty('--switch-r', `${revealRadius(x, y, window.innerWidth, window.innerHeight) + 160}px`);
+        root.style.setProperty('--switch-ms', `${SWITCH_MS[next]}ms`);
+        root.dataset.themeSwitch = next === 'light' ? 'to-light' : 'to-dark';
+
+        const transition = document.startViewTransition(commit);
+        currentSwitch = transition;
+        transition.finished.finally(() => {
+            // a quick second click starts a new switch (and skips this one): leave its marker alone
+            if (currentSwitch === transition) {
+                delete root.dataset.themeSwitch;
+                currentSwitch = null;
+            }
+        });
     }, []);
 
-    const toggle = useCallback(() => setChoice(theme === 'dark' ? 'light' : 'dark'), [theme, setChoice]);
+    const toggle = useCallback((origin) => switchTheme(theme === 'dark' ? 'light' : 'dark', origin), [theme, switchTheme]);
 
-    const value = useMemo(() => ({ choice, theme, setChoice, toggle }), [choice, theme, setChoice, toggle]);
+    const value = useMemo(() => ({ theme, switchTheme, toggle }), [theme, switchTheme, toggle]);
     return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
