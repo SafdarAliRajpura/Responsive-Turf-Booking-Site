@@ -176,7 +176,7 @@ export default function PartnerLayout() {
             </aside>
 
             {/* Main Content */}
-            <div className="flex-1 flex flex-col relative z-10 w-0">
+            <div className="flex-1 flex flex-col relative w-0">
 
                 {/* Topbar */}
                 <header className="h-20 border-b border-white/10 flex items-center justify-between px-8 bg-slate-900/30 backdrop-blur-md sticky top-0 z-30">

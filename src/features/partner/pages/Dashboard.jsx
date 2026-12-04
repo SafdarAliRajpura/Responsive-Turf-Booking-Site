@@ -63,6 +63,7 @@ const BookingRow = ({ id, turf, customer, time, status, amount }) => (
             <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide border ${
                 status === 'Confirmed' ? 'bg-neon-green/10 text-neon-green border-neon-green/20' :
                 status === 'Completed' ? 'bg-neon-blue/10 text-neon-blue border-neon-blue/20' :
+                status === 'No-show' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
                 'bg-red-500/10 text-red-500 border-red-500/20'
             }`}>
                 {status}
@@ -75,7 +76,9 @@ const BookingRow = ({ id, turf, customer, time, status, amount }) => (
 export default function Dashboard() {
     const navigate = useNavigate();
     const [stats, setStats] = useState({ 
-        revenue: '₹0', 
+        revenue: '₹0',
+        net: '₹0',
+        commissionRate: 10,
         bookings: 0, 
         customers: 0, 
         occupancy: '0%',
@@ -98,7 +101,9 @@ export default function Dashboard() {
                     const metrics = data.data;
 
                     setStats({
-                        revenue: `₹${metrics.totalRevenue.toLocaleString()}`,
+                        revenue: `₹${(metrics.totalRevenue || 0).toLocaleString('en-IN')}`,
+                        net: `₹${(metrics.netEarnings || 0).toLocaleString('en-IN')}`,
+                        commissionRate: metrics.commissionRate ?? 10,
                         bookings: metrics.totalBookings,
                         customers: metrics.activePlayers,
                         occupancy: metrics.occupancyPercentage || '0%',
@@ -138,13 +143,13 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 <StatCard
                     icon={IndianRupee}
-                    title="Net Profit (80%)"
-                    value={`₹${(Number(String(stats.revenue).replace(/[^0-9.-]+/g,"")) * 0.8).toLocaleString()}`}
-                    change={stats.trends?.revenue || 0} trend={stats.trends?.revenue >= 0 ? 'up' : 'down'} color="neon-green" isLoading={isLoading}
+                    title="Your earnings"
+                    value={stats.net}
+                    change={stats.trends?.net || 0} trend={stats.trends?.net >= 0 ? 'up' : 'down'} color="neon-green" isLoading={isLoading}
                 />
                 <StatCard
                     icon={TrendingUp}
-                    title="Gross Sales"
+                    title="Paid by players"
                     value={stats.revenue}
                     change={stats.trends?.revenue || 0} trend={stats.trends?.revenue >= 0 ? 'up' : 'down'} color="neon-blue" isLoading={isLoading}
                 />
@@ -183,7 +188,7 @@ export default function Dashboard() {
                                     <th className="pb-4 px-4">Player</th>
                                     <th className="pb-4 px-4">Schedule</th>
                                     <th className="pb-4 px-4">Status</th>
-                                    <th className="pb-4 px-4">Earnings (80%)</th>
+                                    <th className="pb-4 px-4">Your share</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -199,8 +204,8 @@ export default function Dashboard() {
                                             turf={b.turfName} 
                                             customer={b.user} 
                                             time={b.date} 
-                                            status={b.status} 
-                                            amount={Math.round(b.partnerShare || (b.price * 0.8))} 
+                                            status={b.noShow ? 'No-show' : b.status}
+                                            amount={b.venueShare ?? 0} 
                                         />
                                     ))
                                 )}

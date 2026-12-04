@@ -10,6 +10,15 @@ import Toast from '../../../components/ui/Toast';
 
 const STATUS_LABELS = { Pending: 'Awaiting payment', 'Refund Pending': 'Refund pending' };
 
+const isPaidOnline = (b) => Boolean(b?.orderId && b?.paymentId);
+const priceNum = (b) => parseFloat(String(b?.price || '').replace(/[^0-9.]/g, '')) || 0;
+
+const NoShowBadge = () => (
+    <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.1em] whitespace-nowrap shrink-0 border bg-amber-500/10 text-amber-400 border-amber-500/20">
+        No-show
+    </span>
+);
+
 const StatusBadge = ({ status }) => {
     const styles = {
         Confirmed: 'bg-neon-green/10 text-neon-green border-neon-green/20',
@@ -22,7 +31,7 @@ const StatusBadge = ({ status }) => {
     };
 
     return (
-        <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.1em] border ${styles[status] || 'bg-slate-500/10 text-slate-400 border-slate-500/20'}`}>
+        <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.1em] whitespace-nowrap shrink-0 border ${styles[status] || 'bg-slate-500/10 text-slate-400 border-slate-500/20'}`}>
             {STATUS_LABELS[status] || status}
         </span>
     );
@@ -37,6 +46,8 @@ export default function Bookings() {
 
     const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
     const [bookingToCancel, setBookingToCancel] = useState(null);
+    const [cancelReason, setCancelReason] = useState('');
+    const [cancelling, setCancelling] = useState(false);
 
     useEffect(() => {
         fetchBookings();
@@ -64,28 +75,36 @@ export default function Bookings() {
         }
     };
 
-    const handleUpdateStatus = async (id, newStatus) => {
+    const handleUpdateStatus = async (id, newStatus, reason) => {
+        setCancelling(true);
         try {
-            const res = await apiClient.patch(`/bookings/${id}`, { status: newStatus });
+            const res = await apiClient.patch(`/bookings/${id}`, { status: newStatus, reason: reason || undefined });
             if (res.data.success) {
-                setBookingsState(prev => prev.map(booking => 
-                    booking.id === id ? { ...booking, status: newStatus } : booking
-                ));
-                if (selectedBooking && selectedBooking.id === id) {
-                    setSelectedBooking({ ...selectedBooking, status: newStatus });
-                }
+                const saved = res.data.data || {};
+                // A venue cancellation refunds the player in full, so the venue keeps nothing
+                const merge = (b) => ({ ...b, ...saved, id: b.id, noShow: false, venueShare: ['Confirmed', 'Completed'].includes(saved.status) ? b.venueShare : 0 });
+                setBookingsState(prev => prev.map(booking => booking.id === id ? merge(booking) : booking));
+                setSelectedBooking(prev => (prev && prev.id === id ? merge(prev) : prev));
                 setIsCancelModalOpen(false);
                 setBookingToCancel(null);
-                setToast({ message: `Booking marked ${newStatus.toLowerCase()}`, type: 'success' });
+                setCancelReason('');
+                setToast({ message: res.data.message || `Booking marked ${newStatus.toLowerCase()}.`, type: 'success' });
             }
         } catch(err) {
             console.error("Status update failed:", err);
             setToast({ message: err.response?.data?.message || 'Could not update the booking.', type: 'error' });
+            // Someone else may have changed it in the meantime: show the latest state
+            if ([400, 409].includes(err.response?.status)) fetchBookings();
+        } finally {
+            setCancelling(false);
         }
     };
 
     const filteredBookings = bookingsState.filter(b => {
-        return filter === 'All' || b.status === filter;
+        if (filter === 'All') return true;
+        if (filter === 'No-show') return b.noShow;
+        if (filter === 'Cancelled') return ['Cancelled', 'Rejected', 'Refund Pending', 'Refunded'].includes(b.status);
+        return b.status === filter && !b.noShow;
     });
 
     const getFormattedDate = (dateStr) => {
@@ -115,7 +134,7 @@ export default function Bookings() {
 
             {/* Filters */}
             <div className="flex gap-2 border-b border-white/5 pb-4 overflow-x-auto">
-                {['All', 'Confirmed', 'Completed', 'Cancelled'].map(status => (
+                {['All', 'Confirmed', 'Completed', 'No-show', 'Cancelled'].map(status => (
                     <button
                         key={status}
                         onClick={() => setFilter(status)}
@@ -156,7 +175,7 @@ export default function Bookings() {
                                 <div>
                                     <div className="flex items-center gap-3 mb-2">
                                         <h3 className="text-xl font-black text-white italic uppercase tracking-tighter group-hover:text-neon-purple transition-all">{booking.turfName}</h3>
-                                        <StatusBadge status={booking.status} />
+                                        {booking.noShow ? <NoShowBadge /> : <StatusBadge status={booking.status} />}
                                     </div>
                                     <div className="flex md:items-center flex-wrap gap-4 text-[10px] font-black uppercase tracking-widest text-slate-500">
                                         <span className="flex items-center gap-1.5"><User className="w-3.5 h-3.5 text-neon-purple" /> {booking.user}</span>
@@ -214,7 +233,7 @@ export default function Bookings() {
                                             {selectedBooking.user}
                                         </h2>
                                         <div className="flex items-center gap-3 mt-4">
-                                            <StatusBadge status={selectedBooking.status} />
+                                            {selectedBooking.noShow ? <NoShowBadge /> : <StatusBadge status={selectedBooking.status} />}
                                             <p className="text-slate-500 font-mono text-[10px] uppercase break-all w-full">ID: {(selectedBooking.id || '').toUpperCase()}</p>
                                         </div>
                                     </div>
@@ -225,9 +244,12 @@ export default function Bookings() {
                                             <p className="text-sm font-black text-white uppercase italic">{selectedBooking.sport || 'General'}</p>
                                         </div>
                                         <div className="bg-white/5 border border-white/5 rounded-3xl p-6 hover:border-white/10 transition-colors">
-                                            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Earnings</p>
+                                            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Your share</p>
                                             <p className="text-base font-black text-neon-green italic flex items-center gap-1.5">
-                                                <IndianRupee className="w-4 h-4" /> {selectedBooking.price}
+                                                <IndianRupee className="w-4 h-4" /> {selectedBooking.venueShare ?? 0}
+                                            </p>
+                                            <p className="text-[10px] text-slate-500 mt-1">
+                                                {selectedBooking.orderId ? `Player paid ₹${priceNum(selectedBooking)} online` : 'Paid at the venue'}
                                             </p>
                                         </div>
                                     </div>
@@ -252,14 +274,37 @@ export default function Bookings() {
                                             </div>
                                         </div>
                                     </div>
+
+                                    {selectedBooking.noShow && (
+                                        <div className="bg-amber-500/5 border border-amber-500/20 rounded-3xl p-5 text-sm text-amber-200">
+                                            The slot has ended and this player never checked in.
+                                        </div>
+                                    )}
+
+                                    {['Cancelled', 'Rejected', 'Refund Pending', 'Refunded'].includes(selectedBooking.status) && (
+                                        <div className="bg-white/5 border border-white/5 rounded-3xl p-5 space-y-2 text-sm text-slate-300">
+                                            <p>
+                                                {selectedBooking.cancelledBy === 'user' ? 'Cancelled by the player' : selectedBooking.cancelledBy ? 'Cancelled by the venue' : 'Cancelled'}
+                                                {selectedBooking.cancelledAt ? ` on ${new Date(selectedBooking.cancelledAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}.
+                                            </p>
+                                            {selectedBooking.cancelReason && <p className="text-slate-400">Reason: {selectedBooking.cancelReason}</p>}
+                                            {Number(selectedBooking.refundAmount) > 0 && (
+                                                <p className="text-slate-400">
+                                                    Refund to player: ₹{selectedBooking.refundAmount}
+                                                    {selectedBooking.status === 'Refund Pending' ? ' (pending — our team will finish it)' : ''}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
 
-                                {/* Sidebar Action Footer - Only show Cancel option for confirmed bookings */}
-                                {selectedBooking.status === 'Confirmed' && (
+                                {/* Only confirmed bookings the player hasn't checked in to can be cancelled */}
+                                {selectedBooking.status === 'Confirmed' && !selectedBooking.isCheckedIn && (
                                     <div className="mt-8 pt-6 border-t border-white/5 relative z-10">
                                         <button 
                                             onClick={() => {
                                                 setBookingToCancel(selectedBooking);
+                                                setCancelReason('');
                                                 setIsCancelModalOpen(true);
                                             }}
                                             className="w-full py-4 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white font-black uppercase tracking-widest text-[10px] rounded-2xl border border-red-500/20 transition-all shadow-lg hover:shadow-red-500/20"
@@ -281,7 +326,7 @@ export default function Bookings() {
                         <motion.div 
                             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                             className="absolute inset-0 bg-slate-950/90 backdrop-blur-xl" 
-                            onClick={() => setIsCancelModalOpen(false)}
+                            onClick={() => !cancelling && setIsCancelModalOpen(false)}
                         />
                         <motion.div
                             initial={{ scale: 0.9, opacity: 0, y: 20 }}
@@ -294,22 +339,40 @@ export default function Bookings() {
                             </div>
                             
                             <h2 className="text-2xl font-black text-white italic tracking-tighter uppercase mb-4">Confirm <span className="text-red-500">Cancellation</span></h2>
-                            <p className="text-slate-400 font-medium text-sm mb-8">
-                                You are about to cancel the reservation for <span className="text-white font-bold">{bookingToCancel?.user}</span>. This booking cannot be recovered.
+                            <p className="text-slate-400 font-medium text-sm mb-4">
+                                Cancel <span className="text-white font-bold">{bookingToCancel?.user}</span>'s booking on {bookingToCancel?.date}? The player will be told by notification and email. This can't be undone.
                             </p>
+                            <p className={`text-sm mb-6 rounded-2xl px-4 py-3 border ${isPaidOnline(bookingToCancel) ? 'text-neon-green bg-neon-green/5 border-neon-green/20' : 'text-slate-300 bg-white/5 border-white/10'}`}>
+                                {isPaidOnline(bookingToCancel)
+                                    ? `The player paid online, so they get the full ₹${priceNum(bookingToCancel)} back.`
+                                    : 'This booking was not paid online, so there is nothing to refund.'}
+                            </p>
+                            <label htmlFor="cancel-reason" className="block text-left text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">
+                                Reason for the player (optional)
+                            </label>
+                            <textarea
+                                id="cancel-reason"
+                                value={cancelReason}
+                                onChange={(e) => setCancelReason(e.target.value.slice(0, 200))}
+                                rows={2}
+                                placeholder="e.g. Pitch maintenance after heavy rain"
+                                className="w-full mb-8 bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-red-500/50 resize-none"
+                            />
 
                             <div className="flex gap-4">
-                                <button 
+                                <button
                                     onClick={() => setIsCancelModalOpen(false)}
-                                    className="flex-1 py-4 bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white font-black uppercase tracking-widest text-[10px] rounded-2xl border border-white/5 transition-all"
+                                    disabled={cancelling}
+                                    className="flex-1 py-4 bg-white/5hover:bg-white/10 text-slate-400 hover:text-white font-black uppercase tracking-widest text-[10px] rounded-2xl border border-white/5 transition-all"
                                 >
                                     Back
                                 </button>
                                 <button 
-                                    onClick={() => handleUpdateStatus(bookingToCancel?.id, 'Cancelled')}
-                                    className="flex-1 py-4 bg-red-600 hover:bg-white text-white hover:text-black font-black uppercase tracking-widest text-[10px] rounded-2xl shadow-xl shadow-red-600/20 transition-all"
+                                    onClick={() => handleUpdateStatus(bookingToCancel?.id, 'Cancelled', cancelReason.trim())}
+                                    disabled={cancelling}
+                                    className="flex-1 py-4 bg-red-600 hover:bg-white text-white hover:text-black font-black uppercase tracking-widest text-[10px] rounded-2xl shadow-xl shadow-red-600/20 transition-all disabled:opacity-60 disabled:cursor-wait"
                                 >
-                                    Cancel Now
+                                    {cancelling ? 'Cancelling…' : 'Cancel booking'}
                                 </button>
                             </div>
                         </motion.div>

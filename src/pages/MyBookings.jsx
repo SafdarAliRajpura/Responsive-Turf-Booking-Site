@@ -50,6 +50,7 @@ const toTicket = (b) => ({
     paid: Boolean(b.paymentId),
     checkedIn: Boolean(b.isCheckedIn),
     cancelledBy: b.cancelledBy,
+    cancelReason: b.cancelReason,
     refundAmount: b.refundAmount
 });
 
@@ -65,6 +66,14 @@ const closedNote = (booking) => {
     const s = String(booking.status || '').toLowerCase();
     const refund = Number(booking.refundAmount) || 0;
     if (s === 'pending') return 'Payment not finished. Book this slot again from the venue page to pay. Unpaid holds are released after 15 minutes.';
+    const byVenue = booking.cancelledBy === 'partner' || booking.cancelledBy === 'admin';
+    const why = booking.cancelReason ? ` Reason: ${booking.cancelReason}` : '';
+    if (byVenue && (s === 'cancelled' || s === 'rejected' || s === 'refund pending')) {
+        const lead = `${booking.venue || 'The venue'} cancelled this booking.${why}`;
+        if (s === 'refund pending') return `${lead} Your full refund of ${rupees(refund)} is being processed by our team and should reach you within 2 working days.`;
+        if (refund > 0) return `${lead} Your full ${rupees(refund)} is on its way back to you and usually arrives in 5–7 working days.`;
+        return `${lead} You were not charged online.`;
+    }
     if (s === 'refund pending') {
         return refund > 0
             ? `You cancelled this booking. Your refund of ${rupees(refund)} is being processed by our team and should reach you within 2 working days.`

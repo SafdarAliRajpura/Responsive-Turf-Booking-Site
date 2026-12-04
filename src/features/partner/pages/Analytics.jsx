@@ -70,14 +70,17 @@ export default function Analytics() {
             // Generate simple CSV content
             const csvRows = [
                 ['Metric', 'Value'],
-                ['Total Revenue', `₹${metrics?.totalRevenue}`],
-                ['Total Bookings', metrics?.totalBookings],
-                ['Active Players', metrics?.activePlayers],
-                ['Avg Booking Value', `₹${metrics?.avgBookingValue}`],
-                ['Conversion Rate', metrics?.conversionRate],
+                ['Paid by players', metrics?.totalRevenue],
+                ['Your earnings', metrics?.netEarnings],
+                [`TurfX commission (${metrics?.commissionRate ?? 10}% of online bookings)`, metrics?.platformEarnings],
+                ['Bookings played', metrics?.totalBookings],
+                ['Players', metrics?.activePlayers],
+                ['Average booking', metrics?.avgBookingValue],
+                ['Occupancy (last 30 days)', metrics?.occupancyPercentage],
+                ['No-shows (last 30 days)', metrics?.last30Days?.noShows ?? 0],
                 ['', ''],
-                ['Venue', 'Revenue', 'Bookings'],
-                ...(metrics?.turfPerformance?.map(t => [t.name, t.value, t.count]) || [])
+                ['Venue', 'Paid by players', 'Your earnings', 'Bookings'],
+                ...(metrics?.turfPerformance?.map(t => [`"${String(t.name).replace(/"/g, '""')}"`, t.value, t.net ?? '', t.count]) || [])
             ];
 
             const csvContent = "data:text/csv;charset=utf-8," + csvRows.map(e => e.join(",")).join("\n");
@@ -142,24 +145,24 @@ export default function Analytics() {
             {/* Quick Stats Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 <StatCard 
-                    title="Net Earnings (80%)" 
-                    value={`₹${Math.round((metrics?.totalRevenue || 0) * 0.8).toLocaleString()}`} 
-                    change={`${metrics?.trends?.revenue >= 0 ? '+' : ''}${metrics?.trends?.revenue}%`} 
-                    isGood={metrics?.trends?.revenue >= 0} 
+                    title="Your earnings"
+                    value={`₹${(metrics?.netEarnings || 0).toLocaleString('en-IN')}`}
+                    change={`${metrics?.trends?.net >= 0 ? '+' : ''}${metrics?.trends?.net ?? 0}%`}
+                    isGood={(metrics?.trends?.net ?? 0) >= 0} 
                     icon={TrendingUp}
                 />
                 <StatCard 
-                    title="Total Gross" 
-                    value={`₹${(metrics?.totalRevenue || 0).toLocaleString()}`} 
+                    title="Paid by players"
+                    value={`₹${(metrics?.totalRevenue || 0).toLocaleString('en-IN')}`} 
                     change={`${metrics?.trends?.revenue >= 0 ? '+' : ''}${metrics?.trends?.revenue}%`} 
                     isGood={metrics?.trends?.revenue >= 0} 
                     icon={IndianRupee}
                 />
                 <StatCard 
-                    title="Avg. Payout" 
-                    value={`₹${Math.round((metrics?.avgBookingValue || 0) * 0.8)}`} 
-                    change="+5.2%" 
-                    isGood={true} 
+                    title="Occupancy (30 days)"
+                    value={metrics?.occupancyPercentage || '0%'}
+                    change={`${metrics?.trends?.occupancy >= 0 ? '+' : ''}${metrics?.trends?.occupancy ?? 0}%`}
+                    isGood={(metrics?.trends?.occupancy ?? 0) >= 0} 
                     icon={Target}
                 />
                 <StatCard 
@@ -181,7 +184,7 @@ export default function Analytics() {
                     className="lg:col-span-2 bg-slate-900 border border-white/5 rounded-[2.5rem] p-8"
                 >
                     <div className="flex justify-between items-center mb-8">
-                        <h3 className="font-black text-white text-lg uppercase italic tracking-tighter">Revenue Momentum <span className="text-slate-600 text-sm ml-2 font-bold">(Last 7 Days)</span></h3>
+                        <h3 className="font-black text-white text-lg uppercase italic tracking-tighter">Your earnings <span className="text-slate-600 text-sm ml-2 font-bold">(by play date, last 7 days)</span></h3>
                         <div className="flex gap-2">
                             <div className="w-3 h-3 rounded-full bg-neon-purple shadow-[0_0_10px_#a855f7]" />
                         </div>
@@ -205,7 +208,7 @@ export default function Analytics() {
                                 />
                                 <Area 
                                     type="monotone" 
-                                    dataKey="revenue" 
+                                    dataKey="net" 
                                     stroke="#a855f7" 
                                     strokeWidth={4} 
                                     fillOpacity={1} 
@@ -250,7 +253,7 @@ export default function Analytics() {
                                 <div className="h-2.5 w-full bg-slate-950 rounded-full overflow-hidden border border-white/5">
                                     <motion.div 
                                         initial={{ width: 0 }}
-                                        animate={{ width: `${(turf.value / Math.max(...turfPerformance.map(t => t.value))) * 100}%` }}
+                                        animate={{ width: `${(turf.value / Math.max(1, ...turfPerformance.map(t => t.value))) * 100}%` }}
                                         transition={{ duration: 1, ease: "easeOut" }}
                                         className="h-full rounded-full relative"
                                         style={{ backgroundColor: turf.color }}
