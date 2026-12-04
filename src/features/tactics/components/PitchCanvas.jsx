@@ -667,7 +667,7 @@ export default function PitchCanvas({
                                         value={editForm.name}
                                         onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                                         className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-3 text-white text-sm font-bold focus:border-neon-green outline-none"
-                                        placeholder="e.g. Cristiano"
+                                        placeholder="e.g. Aarav"
                                     />
                                 </div>
 

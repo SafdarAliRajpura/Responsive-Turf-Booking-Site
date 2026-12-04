@@ -1,17 +1,18 @@
 // The framed card that holds the login / sign-up form. It stays mounted across both pages:
 // a thin gradient frame with a neon edge along the top in the current accent colour,
 // and a Log in / Sign up switcher whose pill slides across when you switch.
+// The forgot / reset password forms sit on the "Log in" side; its tab takes you back to the login form.
 import React from 'react';
 
-export default function AuthCard({ mode, onSwitch, accent, sweep = 0, children }) {
-    const isLogin = mode === 'login';
+export default function AuthCard({ mode, onSelect, accent, sweep = 0, children }) {
+    const isLogin = mode !== 'register';
 
-    const tab = (active, label) => (
+    const tab = (target, active, label) => (
         <button
             type="button"
-            onClick={active ? undefined : onSwitch}
-            aria-current={active ? 'page' : undefined}
-            className={`relative z-10 py-2 text-sm font-bold rounded-full transition-colors duration-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-neon-blue ${active ? 'text-black cursor-default' : 'text-slate-400 hover:text-white'}`}
+            onClick={mode === target ? undefined : () => onSelect(target)}
+            aria-current={mode === target ? 'page' : undefined}
+            className={`relative z-10 py-2 text-sm font-bold rounded-full transition-colors duration-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-neon-blue ${active ? `text-black ${mode === target ? 'cursor-default' : ''}` : 'text-slate-400 hover:text-white'}`}
         >
             {label}
         </button>
@@ -54,8 +55,8 @@ export default function AuthCard({ mode, onSwitch, accent, sweep = 0, children }
                             <span className={`absolute inset-0 bg-gradient-to-r from-neon-blue to-cyan-400 transition-opacity duration-500 ${isLogin ? 'opacity-100' : 'opacity-0'}`} />
                             <span className={`absolute inset-0 bg-gradient-to-r from-neon-green to-emerald-400 transition-opacity duration-500 ${isLogin ? 'opacity-0' : 'opacity-100'}`} />
                         </span>
-                        {tab(isLogin, 'Log in')}
-                        {tab(!isLogin, 'Sign up')}
+                        {tab('login', isLogin, 'Log in')}
+                        {tab('register', !isLogin, 'Sign up')}
                     </div>
 
                     {children}

@@ -34,9 +34,9 @@ export default function DraftRoom() {
     const [format, setFormat] = useState('6v6 Box');
 
     // Captains & Team Names
-    const [captainA, setCaptainA] = useState('Virat');
+    const [captainA, setCaptainA] = useState('Arjun');
     const [teamAName, setTeamAName] = useState('Strikers');
-    const [captainB, setCaptainB] = useState('Rohit');
+    const [captainB, setCaptainB] = useState('Kabir');
     const [teamBName, setTeamBName] = useState('Titans');
 
     // Strategy & State Machine

@@ -148,6 +148,15 @@ export default function Login({ onLogin }) {
                     onChange={(password) => setData({ ...data, password })}
                     onFocusChange={setFocusedField}
                 />
+                <div className="flex justify-end -mt-1">
+                    <Link
+                        to="/forgot-password"
+                        state={{ email: data.email }}
+                        className="text-xs font-semibold text-slate-400 hover:text-neon-blue transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-neon-blue"
+                    >
+                        Forgot password?
+                    </Link>
+                </div>
 
                 <motion.button
                     whileHover={{ scale: 1.02 }}

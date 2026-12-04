@@ -44,13 +44,15 @@ const sections = [
         id: 'cancellations', title: 'Cancellations and refunds', short: 'Refunds', icon: RotateCcw,
         body: (
             <>
-                <p>To cancel a booking, contact the venue or our support team with your booking ID.</p>
+                <p>You can cancel a booking you paid for online yourself, from <strong>My Bookings</strong>, any time before the slot starts. Before you confirm, we show you exactly how much you'll get back.</p>
                 <DocList items={[
                     <><strong>24 hours or more</strong> before your slot starts: full refund.</>,
-                    <><strong>Less than 24 hours</strong> before your slot starts: a 50% cancellation fee applies.</>,
+                    <><strong>Less than 24 hours</strong> before your slot starts: a 50% cancellation fee applies, and you get the other 50% back.</>,
+                    <>Once the slot has started, or you've checked in at the venue, the booking can't be cancelled.</>,
                     <>If the <strong>venue cancels</strong> or can't host your booking: full refund.</>,
                 ]} />
-                <p>Refunds go back to the payment method you used. How long they take to appear depends on your bank.</p>
+                <p>Bookings made at the venue itself (not through TurfX checkout) are cancelled with the venue directly.</p>
+                <p>Refunds go back to the payment method you used, usually within 5–7 working days, depending on your bank. If a refund can't be started automatically, our team completes it by hand within 2 working days.</p>
             </>
         ),
     },

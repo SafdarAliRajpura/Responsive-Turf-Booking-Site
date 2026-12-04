@@ -23,7 +23,8 @@ const TOPICS = [
         faqs: [
             { q: 'How do I pay?', a: 'Payments go through Razorpay checkout, using whatever methods it offers, such as UPI, cards and net banking. TurfX never sees your card details.' },
             { q: 'What is the cancellation policy?', a: 'Cancel 24 hours or more before your slot starts for a full refund. Cancellations made less than 24 hours before the start have a 50% fee. If the venue cancels, you get a full refund.' },
-            { q: 'How do I cancel a booking?', a: `Contact the venue or our support team at ${CONTACT.email} with your booking ID, and we'll cancel it and process any refund.` },
+            { q: 'How do I cancel a booking?', a: 'Open My Bookings, find the booking under Upcoming and press "Cancel booking". We show you how much you\'ll get back before you confirm, and the refund starts straight away. Bookings made at the venue itself are cancelled with the venue.' },
+            { q: 'When will I get my refund?', a: `Refunds go back to the card or account you paid with, usually within 5–7 working days depending on your bank. If a booking shows "Refund pending", our team is finishing it by hand and it will reach you within 2 working days. Still waiting after that? Email ${CONTACT.email} with your booking ID.` },
             { q: 'My payment went through, but the booking failed. What now?', a: 'This can happen if the 15-minute hold ran out and someone else booked the slot before your payment finished. The booking then shows as "Refund Pending" and you are refunded in full.' },
         ],
     },
@@ -57,8 +58,8 @@ const TOPICS = [
         id: 'account', title: 'Your account', short: 'Account', icon: UserCircle, color: 'text-slate-300', glow: 'bg-slate-300',
         blurb: 'Your details, password and data.',
         faqs: [
-            { q: 'I forgot my password. What can I do?', a: `Password reset isn't available in the app yet. Email ${CONTACT.email} from your account's email address and we'll help you get back in.` },
-            { q: 'How do I change my details or delete my account?', a: `Email ${CONTACT.privacyEmail} from your account's email address and tell us what to change or delete.` },
+            { q: 'I forgot my password. What can I do?', a: 'On the login page, press "Forgot password?" and enter the email you signed up with. We\'ll email you a link to choose a new password. The link works for 30 minutes and only once, and resetting signs you out on your other devices.' },
+            { q: 'How do I change my details or delete my account?', a: `You can change your name, phone number and avatar on your Profile page. To change your password, use "Forgot password?" on the login page. To delete your account, email ${CONTACT.privacyEmail} from your account's email address.` },
         ],
     },
 ];

@@ -4,7 +4,7 @@ import {
     Calendar, IndianRupee,
     Zap, Download, X, 
     ShieldCheck, Target,
-    CreditCard, Trophy, BookOpen, Activity, Flame
+    CreditCard, Trophy, BookOpen, Activity, Flame, CalendarX2
 } from 'lucide-react';
 
 import Header from '../components/common/Header';
@@ -16,6 +16,7 @@ import jsPDF from 'jspdf';
 import apiClient from '../utils/apiClient';
 import Toast from '../components/ui/Toast';
 import MatchTicket, { kickoff } from '../features/bookings/MatchTicket';
+import CancelBookingDialog from '../features/bookings/CancelBookingDialog';
 
 const dummyImage = 'https://images.unsplash.com/photo-1552667466-07770ae110d0?auto=format&fit=crop&q=80&w=800';
 
@@ -33,6 +34,49 @@ const STATUS_META = {
 const getStatusMeta = (status) =>
     STATUS_META[String(status || '').toLowerCase()] || { label: status || 'Unknown', paid: false, color: 'bg-slate-500/20 text-slate-400 border-slate-500/30' };
 const isPlayable = (status) => ['confirmed', 'completed'].includes(String(status || '').toLowerCase());
+const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
+// API booking -> what a ticket needs
+const toTicket = (b) => ({
+    id: b._id,
+    venue: b.turfName,
+    location: 'Arena Certified',
+    date: b.date,
+    time: b.timeSlot,
+    price: b.price,
+    status: b.status,
+    sport: b.sport,
+    online: Boolean(b.orderId),
+    paid: Boolean(b.paymentId),
+    checkedIn: Boolean(b.isCheckedIn),
+    cancelledBy: b.cancelledBy,
+    refundAmount: b.refundAmount
+});
+
+// Players can cancel upcoming bookings they haven't used yet (the server has the final say)
+const canOfferCancel = (booking, past) => {
+    if (past || booking.checkedIn) return false;
+    const s = String(booking.status || '').toLowerCase();
+    return s === 'confirmed' || (s === 'pending' && booking.online && !booking.paid);
+};
+
+// One line under a ticket that can't be played, saying what happened and what's next
+const closedNote = (booking) => {
+    const s = String(booking.status || '').toLowerCase();
+    const refund = Number(booking.refundAmount) || 0;
+    if (s === 'pending') return 'Payment not finished. Book this slot again from the venue page to pay. Unpaid holds are released after 15 minutes.';
+    if (s === 'refund pending') {
+        return refund > 0
+            ? `You cancelled this booking. Your refund of ${rupees(refund)} is being processed by our team and should reach you within 2 working days.`
+            : 'Your payment went through but the slot was taken. Our team is refunding you in full.';
+    }
+    if (s === 'cancelled' && booking.cancelledBy === 'user') {
+        if (refund > 0) return `You cancelled this booking. ${rupees(refund)} is on its way back to you and usually arrives in 5–7 working days.`;
+        return booking.paid ? 'You cancelled this booking. No refund was due.' : 'You cancelled this booking. You were not charged.';
+    }
+    if (s === 'refunded') return 'This booking was refunded.';
+    return 'This slot was not secured. You can book it again from the venue page.';
+};
 
 const ReceiptModal = ({ booking, onClose }) => {
     const ticketRef = useRef(null);
@@ -176,21 +220,30 @@ const ReceiptModal = ({ booking, onClose }) => {
     );
 };
 
-const BookingTicket = ({ booking, venue, past, index, onViewReceipt }) => {
+const CancelButton = ({ onClick, label = 'Cancel booking' }) => (
+    <button
+        type="button"
+        onClick={onClick}
+        className="px-4 py-2 rounded-xl bg-transparent hover:bg-red-500/15 text-slate-400 hover:text-red-300 font-black text-[10px] uppercase tracking-widest transition-all border border-white/10 hover:border-red-500/40 flex items-center gap-1.5"
+    >
+        <CalendarX2 size={13} /> {label}
+    </button>
+);
+
+const BookingTicket = ({ booking, venue, past, index, onViewReceipt, onCancel }) => {
     const navigate = useNavigate();
     const meta = getStatusMeta(booking.status);
     const playable = isPlayable(booking.status);
     const id = booking._id || booking.id;
-    const pending = String(booking.status).toLowerCase() === 'pending';
+    const cancellable = canOfferCancel(booking, past);
 
     return (
         <MatchTicket booking={booking} meta={meta} playable={playable} past={past} venue={venue} index={index} fallbackImage={dummyImage}>
             {!playable ? (
-                <p className="mt-3 px-2 text-[11px] font-bold text-slate-500 text-right">
-                    {pending
-                        ? 'Payment not finished. Book this slot again from the venue page to pay. Unpaid holds are released after 15 minutes.'
-                        : 'This slot was not secured. You can book it again from the venue page.'}
-                </p>
+                <div className="mt-3 px-2 flex flex-wrap items-center justify-end gap-3">
+                    <p className="text-[11px] font-bold text-slate-500 text-right flex-1 min-w-[12rem]">{closedNote(booking)}</p>
+                    {cancellable && <CancelButton onClick={onCancel} label="Release slot" />}
+                </div>
             ) : (
                 <div className="mt-3 flex flex-wrap justify-end gap-2">
                     <button
@@ -217,13 +270,14 @@ const BookingTicket = ({ booking, venue, past, index, onViewReceipt }) => {
                     >
                         <Download size={13} /> Download PDF
                     </button>
+                    {cancellable && <CancelButton onClick={onCancel} />}
                 </div>
             )}
         </MatchTicket>
     );
 };
 
-const TicketGroup = ({ title, hint, items, past, venues, onViewReceipt }) => (
+const TicketGroup = ({ title, hint, items, past, venues, onViewReceipt, onCancel }) => (
     <section className="space-y-6">
         <div className="flex items-baseline justify-between gap-4 pt-2">
             <h2 className="text-sm font-black uppercase tracking-[0.3em] text-white whitespace-nowrap">
@@ -239,6 +293,7 @@ const TicketGroup = ({ title, hint, items, past, venues, onViewReceipt }) => (
                 past={past}
                 index={i}
                 onViewReceipt={() => onViewReceipt(booking)}
+                onCancel={() => onCancel(booking)}
             />
         ))}
     </section>
@@ -323,6 +378,13 @@ export default function MyBookings() {
     const [activeTab, setActiveTab] = useState('Matches'); // 'Matches' or 'Squads'
     const [loading, setLoading] = useState(true);
     const [toast, setToast] = useState({ message: null, type: 'info' });
+    const [cancelTarget, setCancelTarget] = useState(null);
+
+    const handleCancelled = (message, updated) => {
+        setCancelTarget(null);
+        if (updated?._id) setBookingsData((list) => list.map((b) => (b.id === updated._id ? toTicket(updated) : b)));
+        setToast({ message, type: 'success', duration: 7000 });
+    };
 
     const fetchData = async () => {
         setLoading(true);
@@ -341,17 +403,7 @@ export default function MyBookings() {
             ]);
             
             if (bookingRes.data?.success) {
-                const mapped = bookingRes.data.data.map(b => ({
-                    id: b._id,
-                    venue: b.turfName,
-                    location: 'Arena Certified',
-                    date: b.date,
-                    time: b.timeSlot,
-                    price: b.price,
-                    status: b.status,
-                    sport: b.sport
-                }));
-                setBookingsData(mapped);
+                setBookingsData(bookingRes.data.data.map(toTicket));
             }
 
             if (tourRes.data?.success) {
@@ -372,7 +424,7 @@ export default function MyBookings() {
     // Future, still-valid bookings come first (soonest on top); everything else is history (latest on top)
     const { upcoming, history } = useMemo(() => {
         const now = Date.now();
-        const closed = ['cancelled', 'expired', 'rejected', 'refunded'];
+        const closed = ['cancelled', 'expired', 'rejected', 'refunded', 'refund pending'];
         const timed = bookingsData.map((b) => ({ b, at: kickoff(b)?.getTime() ?? null }));
         const isUpcoming = (x) => x.at !== null && x.at >= now - 60 * 60 * 1000 && !closed.includes(String(x.b.status).toLowerCase());
         return {
@@ -390,6 +442,15 @@ export default function MyBookings() {
                     <ReceiptModal
                         booking={selectedBooking}
                         onClose={() => setSelectedBooking(null)}
+                    />
+                )}
+            </AnimatePresence>
+            <AnimatePresence>
+                {cancelTarget && (
+                    <CancelBookingDialog
+                        booking={cancelTarget}
+                        onClose={() => setCancelTarget(null)}
+                        onCancelled={handleCancelled}
                     />
                 )}
             </AnimatePresence>
@@ -457,7 +518,7 @@ export default function MyBookings() {
                                         {bookingsData.length > 0 ? (
                                             <>
                                                 {upcoming.length > 0 ? (
-                                                    <TicketGroup title="Upcoming" hint="Tap a ticket for its entry QR" items={upcoming} venues={venueInfo} onViewReceipt={setSelectedBooking} />
+                                                    <TicketGroup title="Upcoming" hint="Tap a ticket for its entry QR" items={upcoming} venues={venueInfo} onViewReceipt={setSelectedBooking} onCancel={setCancelTarget} />
                                                 ) : (
                                                     <div className="flex flex-wrap items-center justify-between gap-4 rounded-[2rem] border border-dashed border-white/10 bg-slate-900/30 px-8 py-6">
                                                         <div>
@@ -470,7 +531,7 @@ export default function MyBookings() {
                                                     </div>
                                                 )}
                                                 {history.length > 0 && (
-                                                    <TicketGroup title="History" items={history} past venues={venueInfo} onViewReceipt={setSelectedBooking} />
+                                                    <TicketGroup title="History" items={history} past venues={venueInfo} onViewReceipt={setSelectedBooking} onCancel={setCancelTarget} />
                                                 )}
                                             </>
                                         ) : (
@@ -515,6 +576,7 @@ export default function MyBookings() {
             <Toast 
                 message={toast.message} 
                 type={toast.type} 
+                duration={toast.duration || 3000}
                 onClose={() => setToast({...toast, message: null})} 
             />
         </div>

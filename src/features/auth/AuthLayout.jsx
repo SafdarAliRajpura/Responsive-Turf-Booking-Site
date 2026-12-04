@@ -1,4 +1,4 @@
-// One persistent layout for /login and /register.
+// One persistent layout for /login, /register, /forgot-password and /reset-password/:token.
 // Switching between them is a single animated transition instead of a page reload:
 // the frame, switcher and 3D scene stay put, the switcher pill slides across, the scene
 // spins up and changes colour, the side headline crossfades, and the form slides over
@@ -11,6 +11,8 @@ import AuthShell from './AuthShell';
 import AuthCard from './AuthCard';
 import Login, { LoginAside } from './Login';
 import Register, { RegisterAside, AVATARS } from './Register';
+import ForgotPassword, { ResetAside } from './ForgotPassword';
+import ResetPassword from './ResetPassword';
 import { NEON } from './AuthField';
 import { FrameContext } from './authFrame';
 
@@ -54,24 +56,40 @@ function AutoHeight({ children, instant }) {
     );
 }
 
+// Left-to-right order of the forms, so content slides the way you're going
+const ORDER = { login: 0, forgot: 1, reset: 1, register: 2 };
+
+const modeFor = (pathname) => {
+    if (pathname.startsWith('/register')) return 'register';
+    if (pathname.startsWith('/forgot-password')) return 'forgot';
+    if (pathname.startsWith('/reset-password')) return 'reset';
+    return 'login';
+};
+
 export default function AuthLayout() {
     const navigate = useNavigate();
     const { pathname } = useLocation();
     const reduceMotion = useReducedMotion();
-    const mode = pathname.startsWith('/register') ? 'register' : 'login';
+    const mode = modeFor(pathname);
+    const resetToken = mode === 'reset' ? decodeURIComponent(pathname.split('/')[2] || '') : '';
 
     const [frame, setFrame] = useState({ accent: NEON.blue, celebrate: false, avatar: AVATARS[0], name: '' });
     const report = useCallback((partial) => setFrame((f) => ({ ...f, ...partial })), []);
 
-    // Direction of the last switch and a short spin of the ball when it happens
+    // Direction of the last switch. Worked out during render (not in an effect), so the
+    // outgoing form already has the right direction when its exit starts: changing
+    // AnimatePresence's `custom` mid-exit stalls mode="wait" and the next form never mounts.
+    const [slideState, setSlideState] = useState({ mode, dir: 1 });
+    const dir = slideState.mode === mode ? slideState.dir : Math.sign(ORDER[mode] - ORDER[slideState.mode]) || 1;
+    if (slideState.mode !== mode) setSlideState({ mode, dir });
+
+    // A short spin of the ball and a light sweep on every switch
     const prevMode = useRef(mode);
-    const [dir, setDir] = useState(1);
     const [swoosh, setSwoosh] = useState(false);
     const [sweep, setSweep] = useState(0);
     useEffect(() => {
         if (prevMode.current === mode) return undefined;
         prevMode.current = mode;
-        setDir(mode === 'register' ? 1 : -1);
         setSweep((n) => n + 1);
         setSwoosh(true);
         if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -98,22 +116,28 @@ export default function AuthLayout() {
 
     const onLogin = (user) => navigate(user?.role?.toLowerCase() === 'admin' ? '/admin' : '/home');
     const onRegister = () => navigate('/home');
-    const toLogin = () => navigate('/login');
-    const toRegister = () => navigate('/register');
+    const select = (target) => navigate(target === 'register' ? '/register' : '/login');
 
     const variants = reduceMotion ? fade : slide;
-    const aside = mode === 'login' ? <LoginAside /> : <RegisterAside avatar={frame.avatar} name={frame.name} />;
+    const aside = mode === 'register'
+        ? <RegisterAside avatar={frame.avatar} name={frame.name} />
+        : mode === 'login' ? <LoginAside /> : <ResetAside />;
+    const asideKey = mode === 'reset' ? 'forgot' : mode;
+    const form = {
+        login: <Login onLogin={onLogin} />,
+        register: <Register onRegister={onRegister} />,
+        forgot: <ForgotPassword />,
+        reset: <ResetPassword token={resetToken} />,
+    }[mode];
 
     return (
         <FrameContext.Provider value={report}>
-            <AuthShell mode={mode} accent={frame.accent} celebrate={frame.celebrate || swoosh} aside={aside}>
-                <AuthCard mode={mode} onSwitch={mode === 'login' ? toRegister : toLogin} accent={frame.accent} sweep={sweep}>
+            <AuthShell mode={mode === 'register' ? 'register' : 'login'} asideKey={asideKey} accent={frame.accent} celebrate={frame.celebrate || swoosh} aside={aside}>
+                <AuthCard mode={mode} onSelect={select} accent={frame.accent} sweep={sweep}>
                     <AutoHeight instant={reduceMotion}>
                         <AnimatePresence mode="wait" custom={dir} initial={false}>
                             <motion.div key={mode} custom={dir} variants={variants} initial="enter" animate="center" exit="exit">
-                                {mode === 'login'
-                                    ? <Login onLogin={onLogin} />
-                                    : <Register onRegister={onRegister} />}
+                                {form}
                             </motion.div>
                         </AnimatePresence>
                     </AutoHeight>
