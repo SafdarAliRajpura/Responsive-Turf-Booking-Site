@@ -156,7 +156,7 @@ export default function Scanner() {
             {/* Viewfinder / Manual Console */}
             <div className="max-w-xl mx-auto relative">
                 {!manualMode ? (
-                    <div className="relative aspect-square md:aspect-[4/3] rounded-[3rem] overflow-hidden border border-white/10 shadow-2xl bg-black/40 group">
+                    <div className="keep-dark relative aspect-square md:aspect-[4/3] rounded-[3rem] overflow-hidden border border-white/10 shadow-2xl bg-black/40 group">
                         
                         {/* The Video Feed */}
                         <video ref={ref} className="w-full h-full object-cover grayscale-[0.5] group-hover:grayscale-0 transition-all duration-700" />

@@ -6,6 +6,7 @@ import {
     Calendar, Settings, LogOut, Bell, Search, Zap, MessageSquare
 } from 'lucide-react';
 import NotificationDropdown from '../../../components/common/NotificationDropdown';
+import ThemeToggle from '../../../components/common/ThemeToggle';
 import userAvatarImg from '../../../assets/images/common/user-avatar.jpg';
 import carbonFibrePattern from '../../../assets/images/common/carbon-fibre.png';
 import PremiumLoader from '../../../components/ui/PremiumLoader';
@@ -132,6 +133,7 @@ export default function AdminLayout() {
                     </div>
 
                     <div className="flex items-center gap-4">
+                        <ThemeToggle />
                         <NotificationDropdown color="neon-green" />
                     </div>
                 </header>

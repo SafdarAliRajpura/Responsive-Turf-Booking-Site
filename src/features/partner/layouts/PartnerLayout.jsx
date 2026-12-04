@@ -6,6 +6,7 @@ import {
     LogOut, Bell, Search, Briefcase, Plus, TrendingUp, Trophy, Maximize, LayoutGrid
 } from 'lucide-react';
 import NotificationDropdown from '../../../components/common/NotificationDropdown';
+import ThemeToggle from '../../../components/common/ThemeToggle';
 import apiClient from '../../../utils/apiClient';
 import userAvatarImg from '../../../assets/images/common/avatar-1.jpg'; // Placeholder for partner avatar
 import carbonFibrePattern from '../../../assets/images/common/carbon-fibre.png';
@@ -276,6 +277,7 @@ export default function PartnerLayout() {
                     </div>
 
                     <div className="flex items-center gap-4">
+                        <ThemeToggle />
                         <NotificationDropdown color="neon-green" />
                     </div>
                 </header>

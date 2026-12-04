@@ -50,7 +50,7 @@
     width: 6px;
   }
   .custom-scrollbar::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.05);
+    background: rgb(var(--c-white) / 0.05);
     border-radius: 10px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
@@ -90,9 +90,9 @@
 
   /* Why Choose Us tile animations (only run when motion is allowed, via Tailwind's motion-safe:) */
   @keyframes slot-pick {
-    0%, 18% { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.08); color: rgb(148 163 184); }
-    24%, 70% { background: rgba(57, 255, 20, 0.18); border-color: rgba(57, 255, 20, 0.6); color: #fff; }
-    78%, 100% { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.08); color: rgb(148 163 184); }
+    0%, 18% { background: rgb(var(--c-white) / 0.04); border-color: rgb(var(--c-white) / 0.08); color: rgb(var(--c-slate-400)); }
+    24%, 70% { background: rgb(var(--c-neon-green) / 0.18); border-color: rgb(var(--c-neon-green) / 0.6); color: rgb(var(--c-white)); }
+    78%, 100% { background: rgb(var(--c-white) / 0.04); border-color: rgb(var(--c-white) / 0.08); color: rgb(var(--c-slate-400)); }
   }
   @keyframes draw-line {
     from { stroke-dashoffset: var(--dash, 300); }
@@ -173,7 +173,7 @@
   @media (prefers-reduced-motion: no-preference) {
     .auth-sweep {
       display: block;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.07), transparent);
+      background: linear-gradient(90deg, transparent, rgb(var(--c-white) / 0.07), transparent);
       animation: auth-sweep 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
   }

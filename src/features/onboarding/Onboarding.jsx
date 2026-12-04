@@ -94,7 +94,7 @@ export default function Onboarding({ onComplete }) {
     };
 
     return (
-        <div className="relative min-h-screen w-full flex items-center justify-center bg-slate-950 overflow-hidden text-white font-sans selection:bg-neon-green selection:text-black">
+        <div className="keep-dark relative min-h-screen w-full flex items-center justify-center bg-slate-950 overflow-hidden text-white font-sans selection:bg-neon-green selection:text-black">
 
             {/* Dynamic Background Image */}
             <AnimatePresence mode="wait">

@@ -13,6 +13,7 @@ import userAvatarImg from '../assets/images/common/user-avatar.jpg';
 import carbonFibrePattern from '../assets/images/common/carbon-fibre.png';
 import apiClient from '../utils/apiClient';
 import { compressImage } from '../utils/imageCompress';
+import { ThemeChoice } from '../components/common/ThemeToggle';
 import CountUp from '../components/fx/CountUp';
 import PlayerCard from '../features/profile/PlayerCard';
 import { TIERS, TIER_STYLE, tierFor, nextTier, tierProgress } from '../features/profile/tiers';
@@ -152,6 +153,10 @@ export default function Profile() {
                                 >
                                     <Edit2 className="w-3 h-3" /> Edit Profile
                                 </button>
+                                <div className="pt-2">
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">Appearance</p>
+                                    <ThemeChoice fill />
+                                </div>
                             </div>
                         </motion.div>
                     </div>

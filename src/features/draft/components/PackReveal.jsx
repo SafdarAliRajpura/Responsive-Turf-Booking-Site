@@ -109,7 +109,7 @@ export default function PackReveal({ reveal, teamAName, teamBName, onDone }) {
                     <motion.div
                         key={reveal.key}
                         data-testid="pack-reveal"
-                        className="fixed inset-0 z-[70] flex items-center justify-center pointer-events-none"
+                        className="keep-dark fixed inset-0 z-[70] flex items-center justify-center pointer-events-none"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0, transition: { duration: reduce ? 0.2 : 0.45, delay: reduce ? 0 : 0.1 } }}
