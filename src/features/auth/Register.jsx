@@ -1,17 +1,72 @@
+// Sign-up form. Rendered inside <AuthLayout>, which provides the split screen, card frame and switcher.
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
-import { Mail, Lock, User, ArrowRight, Github, Twitter, Eye, EyeOff, Phone, Shield, CheckCircle2 } from 'lucide-react';
-
-import registerBg from '../../assets/images/auth/register-bg.jpg';
+import { Mail, Lock, User, Phone, Shield, Loader2, Zap } from 'lucide-react';
 
 import Toast from '../../components/ui/Toast';
 import { API_BASE_URL } from '../../config';
+import { CardIntro } from './AuthCard';
+import AuthField, { NEON } from './AuthField';
+import AvatarPicker from './AvatarPicker';
+import { useAuthFrame } from './authFrame';
 
-export default function Register({ onRegister, onLoginClick }) {
-    const [focused, setFocused] = useState(null);
-    const [showPassword, setShowPassword] = useState(false);
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+// Smiling DiceBear "micah" characters on two-tone gradients. The URL is saved as the profile picture,
+// so it has to stay an absolute link that works anywhere the user's avatar is shown.
+const avatarUrl = (seed, from, to) =>
+    `https://api.dicebear.com/9.x/micah/svg?seed=${seed}&mouth=smile,laughing&backgroundType=gradientLinear&backgroundColor=${from},${to}`;
+
+export const AVATARS = [
+    { role: 'Striker', url: avatarUrl('Arjun', '4338ca', '818cf8') },
+    { role: 'Playmaker', url: avatarUrl('Maya', '0f766e', '2dd4bf') },
+    { role: 'Winger', url: avatarUrl('Rohan', 'be185d', 'f472b6') },
+    { role: 'Captain', url: avatarUrl('Isha', 'b45309', 'fbbf24') },
+    { role: 'Keeper', url: avatarUrl('Nia', '0369a1', '38bdf8') },
+    { role: 'Defender', url: avatarUrl('Sam', '15803d', '4ade80') },
+    { role: 'All-rounder', url: avatarUrl('Leo', '7e22ce', 'c084fc') },
+    { role: 'Finisher', url: avatarUrl('Meera', 'c2410c', 'fb923c') },
+    { role: 'Smasher', url: avatarUrl('Theo', '1d4ed8', '22d3ee') },
+    { role: 'Sweeper', url: avatarUrl('Kabir', 'a21caf', 'f0abfc') },
+];
+
+const FIELD_COLOURS = { name: NEON.green, email: NEON.blue, phone: NEON.blue, password: NEON.pink, confirmPassword: NEON.pink };
+
+// Live player card on the visual panel: the picked avatar and the name as it is typed
+export function RegisterAside({ avatar, name }) {
+    const year = new Date().getFullYear();
+    return (
+        <>
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-neon-green mb-3">New signing</p>
+            <h2 className="text-5xl xl:text-6xl font-black italic tracking-tighter leading-[0.95] mb-8">
+                JOIN THE<br />
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-neon-green to-neon-blue">SQUAD.</span>
+            </h2>
+            <div className="relative w-72 rounded-2xl p-[1px] bg-gradient-to-br from-neon-green/70 via-white/10 to-neon-blue/70 shadow-[0_20px_50px_rgba(0,0,0,0.5)] motion-safe:animate-[rise-in_0.7s_cubic-bezier(0.22,1,0.36,1)_backwards] [animation-delay:250ms]">
+                <div className="rounded-2xl bg-slate-950/90 backdrop-blur-xl p-5 flex items-center gap-4">
+                    <img
+                        key={avatar.url}
+                        src={avatar.url}
+                        alt=""
+                        className="w-16 h-16 rounded-xl object-cover motion-safe:animate-[jersey-pop_0.45s_cubic-bezier(0.22,1,0.36,1)]"
+                    />
+                    <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">Player card</p>
+                        <p className={`text-lg font-black truncate ${name.trim() ? 'text-white' : 'text-slate-600'}`}>{name.trim() || 'Your name'}</p>
+                        <p className="text-xs text-slate-400 flex items-center gap-1">
+                            <Zap className="w-3 h-3 text-neon-green fill-current" /> {avatar.role} · Rookie {year}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </>
+    );
+}
+
+export default function Register({ onRegister }) {
+    const [focusedField, setFocusedField] = useState(null);
     const [selectedAvatar, setSelectedAvatar] = useState(0);
+    const [submitting, setSubmitting] = useState(false);
+    const [success, setSuccess] = useState(false);
     const [toast, setToast] = useState({ message: null, type: 'info' });
     const [data, setData] = useState({
         name: '',
@@ -21,13 +76,9 @@ export default function Register({ onRegister, onLoginClick }) {
         confirmPassword: ''
     });
 
-    const avatars = [
-        "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&backgroundColor=b6e3f4",
-        "https://api.dicebear.com/7.x/avataaars/svg?seed=Aneka&backgroundColor=c0aede",
-        "https://api.dicebear.com/7.x/avataaars/svg?seed=Jocelyn&backgroundColor=d1d4f9",
-        "https://api.dicebear.com/7.x/avataaars/svg?seed=Robert&backgroundColor=ffdfbf",
-        "https://api.dicebear.com/7.x/avataaars/svg?seed=Eliza&backgroundColor=b6e3f4"
-    ];
+    const accent = success ? NEON.green : FIELD_COLOURS[focusedField] || NEON.green;
+    useAuthFrame({ accent, celebrate: success }, [accent, success]);
+    useAuthFrame({ avatar: AVATARS[selectedAvatar], name: data.name }, [selectedAvatar, data.name]);
 
     const validateForm = () => {
         if (!data.name.trim()) {
@@ -63,293 +114,80 @@ export default function Register({ onRegister, onLoginClick }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (validateForm()) {
-            try {
-                const response = await fetch(`${API_BASE_URL}/auth/register`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        name: data.name,
-                        email: data.email,
-                        phone: data.phone,
-                        password: data.password,
-                        user_profile: avatars[selectedAvatar]
-                    })
-                });
+        if (submitting || success || !validateForm()) return;
+        setSubmitting(true);
+        try {
+            const response = await fetch(`${API_BASE_URL}/auth/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: data.name,
+                    email: data.email,
+                    phone: data.phone,
+                    password: data.password,
+                    user_profile: AVATARS[selectedAvatar].url
+                })
+            });
 
-                const result = await response.json();
-                
-                if (response.ok && result.success) {
-                    setToast({ message: 'Account Created Successfully! Joining squad...', type: 'success' });
-                    // Optional: Save token locally
-                    if(result.data && result.data.token) {
-                        localStorage.setItem('token', result.data.token);
-                        localStorage.setItem('user', JSON.stringify(result.data));
-                    }
-                    setTimeout(() => {
-                        onRegister();
-                    }, 1500);
-                } else {
-                    setToast({ message: result.message || 'Registration failed!', type: 'error' });
+            const result = await response.json();
+
+            if (response.ok && result.success) {
+                setSuccess(true);
+                setToast({ message: 'Account Created Successfully! Joining squad...', type: 'success' });
+                if (result.data && result.data.token) {
+                    localStorage.setItem('token', result.data.token);
+                    localStorage.setItem('user', JSON.stringify(result.data));
                 }
-            } catch (error) {
-                console.error("Register error:", error);
-                setToast({ message: 'Server error. Please try again.', type: 'error' });
+                setTimeout(() => {
+                    onRegister();
+                }, 1500);
+            } else {
+                setToast({ message: result.message || 'Registration failed!', type: 'error' });
             }
+        } catch (error) {
+            console.error("Register error:", error);
+            setToast({ message: 'Server error. Please try again.', type: 'error' });
+        } finally {
+            setSubmitting(false);
         }
     };
 
+    const set = (key) => (value) => setData((d) => ({ ...d, [key]: value }));
+
     return (
-        <div className="relative min-h-screen w-full bg-slate-950 text-white font-sans selection:bg-neon-green selection:text-black">
+        <>
+            <CardIntro eyebrow="New player" title="CLAIM YOUR SPOT" subtitle="Join the Pro league and get access to elite arenas." />
 
-            {/* Fixed Background Elements */}
-            <div className="fixed inset-0 overflow-hidden pointer-events-none">
-                <div className="absolute top-[-20%] right-[-10%] w-[500px] h-[500px] bg-neon-green/20 rounded-full blur-[100px] animate-pulse-fast" />
-                <div className="absolute bottom-[-20%] left-[-10%] w-[500px] h-[500px] bg-neon-blue/20 rounded-full blur-[100px] animate-pulse-fast" style={{ animationDelay: '1s' }} />
-                <div className="absolute inset-0 bg-cover bg-center opacity-10" style={{ backgroundImage: `url(${registerBg})` }} />
-                <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-[2px]" />
+            <div className="mb-6">
+                <AvatarPicker avatars={AVATARS} value={selectedAvatar} onChange={setSelectedAvatar} />
             </div>
 
-            {/* Scrollable Content Container */}
-            <div className="relative z-10 h-screen flex flex-col p-4 sm:p-6 lg:p-8 overflow-y-auto w-full">
-                <motion.div
-                    initial={{ opacity: 0, y: 40, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-                    className="w-full max-w-md mx-auto my-auto"
+            <form onSubmit={handleSubmit} noValidate className="space-y-4 relative z-20">
+                <AuthField index={0} name="name" label="Full Name" icon={User} tone="green" autoComplete="name" value={data.name} onChange={set('name')} onFocusChange={setFocusedField} />
+                <AuthField index={1} name="email" label="Email Address" icon={Mail} tone="blue" type="email" autoComplete="email" value={data.email} onChange={set('email')} onFocusChange={setFocusedField} />
+                <AuthField index={2} name="phone" label="Phone Number" icon={Phone} tone="blue" type="tel" inputMode="tel" autoComplete="tel" value={data.phone} onChange={set('phone')} onFocusChange={setFocusedField} />
+                <AuthField index={3} name="password" label="Password" icon={Lock} tone="pink" type="password" autoComplete="new-password" value={data.password} onChange={set('password')} onFocusChange={setFocusedField} />
+                <AuthField index={4} name="confirmPassword" label="Confirm Password" icon={Shield} tone="pink" type="password" autoComplete="new-password" value={data.confirmPassword} onChange={set('confirmPassword')} onFocusChange={setFocusedField} />
+
+                <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    type="submit"
+                    disabled={submitting || success}
+                    className="group relative w-full h-14 bg-neon-green rounded-xl font-bold text-black text-base tracking-wide shadow-[0_0_20px_rgba(57,255,20,0.3)] hover:shadow-[0_0_40px_rgba(57,255,20,0.5)] transition-shadow duration-300 overflow-hidden mt-2 uppercase border-none disabled:cursor-wait motion-safe:animate-[rise-in_0.6s_cubic-bezier(0.22,1,0.36,1)_backwards] [animation-delay:500ms]"
                 >
-                    <div className="relative backdrop-blur-2xl bg-slate-900/50 border border-white/10 rounded-[2rem] p-8 md:p-12 shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden">
+                    <span className="relative z-10 flex items-center justify-center gap-2">
+                        {submitting ? <><Loader2 className="w-5 h-5 animate-spin" /> Signing you up…</> : success ? 'Welcome to the squad!' : 'Create Pro Account'}
+                    </span>
+                    <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+                </motion.button>
+            </form>
 
-                        {/* Header */}
-                        <div className="mb-8">
-                            <motion.h2
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.8, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                                className="text-4xl font-black text-white mb-2 tracking-tight uppercase"
-                            >
-                                CLAIM YOUR SPOT
-                            </motion.h2>
-                            <motion.p
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                transition={{ duration: 0.8, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                                className="text-slate-400 font-medium"
-                            >
-                                Join the Pro league. Access elite arenas.
-                            </motion.p>
-                        </div>
-
-                        {/* Avatars */}
-                        <motion.div 
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.8, delay: 0.45, ease: "easeOut" }}
-                            className="mb-8"
-                        >
-                            <p className="text-sm font-bold text-white mb-3">Choose Your Player</p>
-                            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-                                {avatars.map((avatar, index) => (
-                                    <button
-                                        key={index}
-                                        type="button"
-                                        onClick={() => setSelectedAvatar(index)}
-                                        className={`relative w-16 h-16 rounded-full flex-shrink-0 border-2 transition-all ${selectedAvatar === index ? 'border-neon-green scale-110' : 'border-transparent opacity-70 hover:opacity-100 mx-1'}`}
-                                    >
-                                        <img src={avatar} alt={`Avatar ${index}`} className="w-full h-full rounded-full object-cover bg-white" />
-                                        {selectedAvatar === index && (
-                                            <div className="absolute -bottom-1 -right-1 bg-slate-900 rounded-full">
-                                                <CheckCircle2 className="w-5 h-5 text-neon-green" />
-                                            </div>
-                                        )}
-                                    </button>
-                                ))}
-                            </div>
-                        </motion.div>
-
-                        {/* Form */}
-                        <form onSubmit={handleSubmit} className="space-y-5 relative z-20">
-
-                            {/* Name Input */}
-                            <motion.div
-                                initial={{ opacity: 0, x: -20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ duration: 0.8, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                                className="group relative"
-                            >
-                                <div className={`absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none transition-colors duration-300 ${focused === 'name' ? 'text-neon-green' : 'text-slate-500'}`}>
-                                    <User className="w-5 h-5" />
-                                </div>
-                                <input
-                                    type="text"
-                                    placeholder="Full Name"
-                                    value={data.name}
-                                    onFocus={() => setFocused('name')}
-                                    onBlur={() => setFocused(null)}
-                                    onChange={(e) => setData({ ...data, name: e.target.value })}
-                                    className="w-full bg-slate-950/50 border border-white/10 rounded-xl py-4 pl-12 pr-4 text-white placeholder-slate-600 focus:outline-none focus:border-neon-green/50 focus:shadow-[0_0_20px_rgba(57,255,20,0.1)] transition-all durations-300 transform group-hover:scale-[1.01]"
-                                />
-                            </motion.div>
-
-                            {/* Email Input */}
-                            <motion.div
-                                initial={{ opacity: 0, x: -20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ duration: 0.8, delay: 0.6, ease: [0.22, 1, 0.36, 1] }}
-                                className="group relative"
-                            >
-                                <div className={`absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none transition-colors duration-300 ${focused === 'email' ? 'text-neon-blue' : 'text-slate-500'}`}>
-                                    <Mail className="w-5 h-5" />
-                                </div>
-                                <input
-                                    type="email"
-                                    placeholder="Email Address"
-                                    value={data.email}
-                                    onFocus={() => setFocused('email')}
-                                    onBlur={() => setFocused(null)}
-                                    onChange={(e) => setData({ ...data, email: e.target.value })}
-                                    className="w-full bg-slate-950/50 border border-white/10 rounded-xl py-4 pl-12 pr-4 text-white placeholder-slate-600 focus:outline-none focus:border-neon-blue/50 focus:shadow-[0_0_20px_rgba(0,243,255,0.1)] transition-all durations-300 transform group-hover:scale-[1.01]"
-                                />
-                            </motion.div>
-
-                            {/* Phone Input */}
-                            <motion.div
-                                initial={{ opacity: 0, x: -20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ duration: 0.8, delay: 0.65, ease: [0.22, 1, 0.36, 1] }}
-                                className="group relative"
-                            >
-                                <div className={`absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none transition-colors duration-300 ${focused === 'phone' ? 'text-neon-blue' : 'text-slate-500'}`}>
-                                    <Phone className="w-5 h-5" />
-                                </div>
-                                <input
-                                    type="tel"
-                                    placeholder="Phone Number"
-                                    value={data.phone}
-                                    onFocus={() => setFocused('phone')}
-                                    onBlur={() => setFocused(null)}
-                                    onChange={(e) => setData({ ...data, phone: e.target.value })}
-                                    className="w-full bg-slate-950/50 border border-white/10 rounded-xl py-4 pl-12 pr-4 text-white placeholder-slate-600 focus:outline-none focus:border-neon-blue/50 focus:shadow-[0_0_20px_rgba(0,243,255,0.1)] transition-all durations-300 transform group-hover:scale-[1.01]"
-                                />
-                            </motion.div>
-
-                            {/* Password Input */}
-                            <motion.div
-                                initial={{ opacity: 0, x: -20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ duration: 0.8, delay: 0.7, ease: [0.22, 1, 0.36, 1] }}
-                                className="group relative"
-                            >
-                                <div className={`absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none transition-colors duration-300 ${focused === 'password' ? 'text-neon-pink' : 'text-slate-500'}`}>
-                                    <Lock className="w-5 h-5" />
-                                </div>
-                                <input
-                                    type={showPassword ? "text" : "password"}
-                                    placeholder="Password"
-                                    value={data.password}
-                                    onFocus={() => setFocused('password')}
-                                    onBlur={() => setFocused(null)}
-                                    onChange={(e) => setData({ ...data, password: e.target.value })}
-                                    className="w-full bg-slate-950/50 border border-white/10 rounded-xl py-4 pl-12 pr-12 text-white placeholder-slate-600 focus:outline-none focus:border-neon-pink/50 focus:shadow-[0_0_20px_rgba(255,0,255,0.1)] transition-all durations-300 transform group-hover:scale-[1.01]"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-500 hover:text-white transition-colors"
-                                >
-                                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                                </button>
-                            </motion.div>
-
-                            {/* Confirm Password Input */}
-                            <motion.div
-                                initial={{ opacity: 0, x: -20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ duration: 0.8, delay: 0.8, ease: [0.22, 1, 0.36, 1] }}
-                                className="group relative"
-                            >
-                                <div className={`absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none transition-colors duration-300 ${focused === 'confirmPassword' ? 'text-neon-pink' : 'text-slate-500'}`}>
-                                    <Shield className="w-5 h-5" />
-                                </div>
-                                <input
-                                    type={showConfirmPassword ? "text" : "password"}
-                                    placeholder="Confirm Password"
-                                    value={data.confirmPassword}
-                                    onFocus={() => setFocused('confirmPassword')}
-                                    onBlur={() => setFocused(null)}
-                                    onChange={(e) => setData({ ...data, confirmPassword: e.target.value })}
-                                    className="w-full bg-slate-950/50 border border-white/10 rounded-xl py-4 pl-12 pr-12 text-white placeholder-slate-600 focus:outline-none focus:border-neon-pink/50 focus:shadow-[0_0_20px_rgba(255,0,255,0.1)] transition-all durations-300 transform group-hover:scale-[1.01]"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                    className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-500 hover:text-white transition-colors"
-                                >
-                                    {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                                </button>
-                            </motion.div>
-
-                            {/* Submit Button */}
-                            <motion.button
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.8, delay: 0.9, ease: [0.22, 1, 0.36, 1] }}
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.98 }}
-                                type="submit"
-                                className="group relative w-full py-4 bg-neon-green rounded-xl font-bold text-black text-lg shadow-[0_0_20px_rgba(57,255,20,0.3)] hover:shadow-[0_0_40px_rgba(57,255,20,0.5)] transition-all duration-300 overflow-hidden mt-4 uppercase border-none"
-                            >
-                                <span className="relative z-10 flex items-center justify-center gap-2">
-                                    CREATE PRO ACCOUNT
-                                </span>
-                                <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
-                            </motion.button>
-                        </form>
-
-                        {/* Social Login */}
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ duration: 0.8, delay: 1.0, ease: "easeOut" }}
-                            className="mt-8"
-                        >
-                            <div className="relative mb-6">
-                                <div className="absolute inset-0 flex items-center">
-                                    <div className="w-full border-t border-white/10"></div>
-                                </div>
-                                <div className="relative flex justify-center text-sm">
-                                    <span className="px-4 bg-slate-900/50 text-slate-500">Or sign up with</span>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-4">
-                                <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="flex items-center justify-center py-3 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-colors group">
-                                    <Github className="w-5 h-5 text-white block" />
-                                </motion.button>
-                                <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="flex items-center justify-center py-3 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-colors group">
-                                    <Twitter className="w-5 h-5 text-sky-400 block" />
-                                </motion.button>
-                            </div>
-                        </motion.div>
-
-                    </div>
-
-                    {/* Footer */}
-                    <motion.p
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ duration: 0.8, delay: 1.1, ease: "easeOut" }}
-                        className="text-center mt-8 text-slate-500"
-                    >
-                        Already have an account? <button onClick={onLoginClick} className="text-neon-blue hover:underline font-bold">Log in</button>
-                    </motion.p>
-                </motion.div>
-            </div>
-            <Toast
-                message={toast.message}
-                type={toast.type}
-                onClose={() => setToast({ ...toast, message: null })}
-            />
-        </div>
+            {/* Portalled: the card's blur would otherwise pin this fixed toast inside the card */}
+            {createPortal(
+                <Toast message={toast.message} type={toast.type} onClose={() => setToast({ ...toast, message: null })} />,
+                document.body
+            )}
+        </>
     );
 }
