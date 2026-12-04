@@ -77,7 +77,7 @@ const asideMotion = {
  * celebrate – spins the ball up (on success, and briefly on every switch)
  * aside     – content laid over the visual panel (headline, perks, a preview card)
  */
-export default function AuthShell({ mode, accent, celebrate = false, aside, children }) {
+export default function AuthShell({ mode, asideKey = mode, accent, celebrate = false, aside, children }) {
     const reduceMotion = useReducedMotion();
     return (
         <div className="relative min-h-screen w-full bg-slate-950 text-white font-sans selection:bg-neon-green selection:text-black lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
@@ -101,7 +101,7 @@ export default function AuthShell({ mode, accent, celebrate = false, aside, chil
                     </Link>
                     <div className="max-w-md">
                         <AnimatePresence mode="wait" initial={false}>
-                            <motion.div key={mode} {...(reduceMotion ? {} : asideMotion)}>{aside}</motion.div>
+                            <motion.div key={asideKey} {...(reduceMotion ? {} : asideMotion)}>{aside}</motion.div>
                         </AnimatePresence>
                     </div>
                 </div>

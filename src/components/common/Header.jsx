@@ -282,7 +282,7 @@ const Header = () => {
                             <Search className="w-5 h-5 text-slate-500 group-focus-within:text-neon-green group-focus-within:scale-110 transition-[color,transform]" />
                             <input
                                 type="text"
-                                placeholder="Global Pulse Search..."
+                                placeholder="Search venues, tournaments, players..."
                                 aria-label="Search venues, tournaments and players"
                                 value={searchQuery}
                                 onFocus={() => setShowSearch(true)}

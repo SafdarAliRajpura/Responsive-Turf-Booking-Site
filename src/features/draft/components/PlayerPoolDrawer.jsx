@@ -129,7 +129,7 @@ export default function PlayerPoolDrawer({
                         rows={4}
                         value={rawText}
                         onChange={(e) => setRawText(e.target.value)}
-                        placeholder={`Paste squad text directly:\n1. Rahul (Batsman)\n2. Sameer (Bowler)\n3. Virat (All-Rounder)\n4. Rohit`}
+                        placeholder={`Paste squad text directly:\n1. Rahul (Batsman)\n2. Sameer (Bowler)\n3. Dev (All-Rounder)\n4. Ishaan`}
                         className="w-full bg-slate-900 border border-white/10 rounded-xl p-2.5 text-xs font-mono text-white placeholder-slate-600 focus:outline-none focus:border-neon-green"
                     />
                     <button

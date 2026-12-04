@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Layers } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Header from '../../components/common/Header';
 import Footer from '../../components/common/Footer';
 import Toast from '../../components/ui/Toast';
@@ -293,9 +293,6 @@ export default function TacticBoard() {
                             <ArrowLeft className="w-5 h-5 group-hover:-translate-x-0.5 transition-transform" />
                         </button>
                         <div>
-                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neon-green/10 border border-neon-green/20 text-neon-green text-[10px] font-black uppercase tracking-widest mb-1">
-                                <BookOpen className="w-3.5 h-3.5" /> TacticBoard Pro • Multi-Sport Tactical Engine
-                            </div>
                             <h1 className="text-3xl sm:text-4xl font-black italic uppercase tracking-tighter text-white">
                                 {sport === 'Cricket' ? 'Box Cricket ' : 'Arena '}
                                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-neon-green via-emerald-400 to-teal-400">
@@ -382,21 +379,6 @@ export default function TacticBoard() {
                         />
                     </div>
 
-                    {/* Design Pattern Academic Attribution Banner */}
-                    <div className="w-full max-w-4xl mt-6 p-6 rounded-3xl bg-slate-900/50 border border-white/5 backdrop-blur-xl flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-                        <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-xl bg-neon-blue/10 border border-neon-blue/20 text-neon-blue flex items-center justify-center font-black">
-                                <Layers className="w-4 h-4" />
-                            </div>
-                            <div>
-                                <span className="font-bold text-white block uppercase tracking-wider text-[11px]">Architectural Design Patterns Applied</span>
-                                <span className="text-[10px] text-slate-500 font-mono">GoF Strategy Pattern (Sport Formations: Football & Box Cricket) + GoF Memento Pattern (Undo/Redo History Stack)</span>
-                            </div>
-                        </div>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400/80 bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20">
-                            Academic Grade
-                        </span>
-                    </div>
                 </div>
             </main>
 

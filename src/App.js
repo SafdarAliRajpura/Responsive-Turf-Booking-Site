@@ -78,10 +78,12 @@ function App() {
     <Suspense fallback={<PremiumLoader />}>
       <Routes>
         <Route path="/" element={<Onboarding onComplete={() => navigate('/login')} />} />
-        {/* Login and register share one layout, so switching between them is a smooth in-place transition */}
+        {/* Login, register and password reset share one layout, so switching between them is a smooth in-place transition */}
         <Route element={<AuthLayout />}>
           <Route path="/login" />
           <Route path="/register" />
+          <Route path="/forgot-password" />
+          <Route path="/reset-password/:token" />
         </Route>
 
         {/* Partner Routes */}
