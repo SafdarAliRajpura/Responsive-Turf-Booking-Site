@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-    Trophy, Calendar, MapPin, ArrowRight, Search, Users, Clock, GitBranch, X, Flame, Ticket, Swords, ScrollText, RotateCcw
+    Trophy, Calendar, MapPin, ArrowRight, Search, Users, Clock, GitBranch, X, Flame, Ticket, Swords, ScrollText, RotateCcw, Crown, Radio, Hourglass, Flag
 } from 'lucide-react';
 import { TypeAnimation } from 'react-type-animation';
 
@@ -18,6 +18,8 @@ import {
 import Countdown, { useNow, shortLeft } from '../features/tournaments/Countdown';
 import SlotsMeter from '../features/tournaments/SlotsMeter';
 import BracketPreview from '../features/tournaments/BracketPreview';
+import LiveBracket from '../features/tournaments/LiveBracket';
+import { teamJourney, matchNumber, playedCount } from '../features/tournaments/bracketUtils';
 import Lazy3D from '../components/fx/Lazy3D';
 
 const loadTrophy = () => import('../features/tournaments/TrophyScene');
@@ -49,10 +51,34 @@ const StatusChip = ({ status, className = '' }) => {
 };
 
 /** One line saying what happens next: registration closing, kick-off, or that it's over. */
-const NextUp = ({ t }) => {
+const NextUp = ({ t, journey }) => {
     const now = useNow(30000);
     let icon = Clock, text, tone = 'text-slate-400';
-    if (t.status === 'Completed') {
+    if (journey && journey.state === 'champion') {
+        text = <>Your team, <b className="text-white">{journey.team.name}</b>, won it!</>;
+        icon = Crown;
+        tone = 'text-neon-yellow';
+    } else if (journey && journey.state === 'next') {
+        text = <>Your next match: <b className="text-white">v {journey.opponent.name}</b> · {journey.round}</>;
+        icon = Swords;
+        tone = 'text-neon-blue';
+    } else if (journey && journey.state === 'waiting') {
+        text = <>You're through{journey.round ? <> to the <b className="text-white">{journey.round}</b></> : ''}. Waiting for your opponent.</>;
+        icon = Hourglass;
+        tone = 'text-neon-blue';
+    } else if (journey && journey.state === 'out' && !t.champion) {
+        text = <>Your team went out in the {journey.round}</>;
+        icon = Flag;
+    } else if (t.champion) {
+        text = <>Won by <b className="text-white">{t.champion.name}</b></>;
+        icon = Crown;
+        tone = 'text-neon-yellow';
+    } else if (t.status === 'Live') {
+        const total = t.bracket ? t.bracket.matches.filter((m) => !m.bye).length : 0;
+        text = <>Underway: <b className="text-white tabular-nums">{playedCount(t.bracket)} of {total}</b> matches played</>;
+        icon = Radio;
+        tone = 'text-neon-pink';
+    } else if (t.status === 'Completed') {
         text = `Played ${formatDay(t.kickoff)}`;
         icon = Trophy;
     } else if (isOpen(t) && t.deadline && t.deadline.getTime() > now) {
@@ -69,7 +95,7 @@ const NextUp = ({ t }) => {
 };
 
 const ctaLabel = (t) => ({
-    Housefull: 'Tournament full', Completed: 'Event ended', Closed: 'Registration closed'
+    Housefull: 'Tournament full', Completed: 'Event ended', Closed: t.bracket ? 'Draw made' : 'Registration closed', Live: 'Underway'
 }[t.status]);
 
 const squadText = (t) => {
@@ -141,7 +167,7 @@ const CardBack = ({ t, closed, backRef, onBack, onRegister }) => {
     );
 };
 
-const TournamentCard = ({ t, index, onRegister, onBracket }) => {
+const TournamentCard = ({ t, index, onRegister, onBracket, journey }) => {
     const closed = !isOpen(t);
     const [flipped, setFlipped] = useState(false);
     const flipRef = useRef(null);
@@ -194,7 +220,7 @@ const TournamentCard = ({ t, index, onRegister, onBracket }) => {
                         </div>
 
                         <SlotsMeter registered={t.registered} total={t.totalSlots} status={t.status} />
-                        <NextUp t={t} />
+                        <NextUp t={t} journey={journey} />
 
                         <div className="mt-auto pt-4 border-t border-white/5 flex items-center gap-2">
                             <div className="mr-auto">
@@ -214,11 +240,14 @@ const TournamentCard = ({ t, index, onRegister, onBracket }) => {
                             <button
                                 type="button"
                                 onClick={() => onBracket(t)}
-                                aria-label={`Preview bracket for ${t.name}`}
-                                title="Bracket preview"
-                                className="p-3 rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white hover:border-white/30 transition-colors"
+                                aria-label={t.bracket ? `Bracket for ${t.name}` : `Preview bracket for ${t.name}`}
+                                title={t.bracket ? 'Bracket' : 'Bracket preview'}
+                                className={`relative p-3 rounded-xl border transition-colors ${t.bracket
+                                    ? 'border-neon-green/40 bg-neon-green/10 text-neon-green hover:border-neon-green/70'
+                                    : 'border-white/10 bg-white/5 text-slate-300 hover:text-white hover:border-white/30'}`}
                             >
                                 <GitBranch className="w-4 h-4" />
+                                {journey && journey.state === 'next' && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-neon-blue ring-2 ring-slate-900 animate-pulse" aria-hidden />}
                             </button>
                             <button
                                 type="button"
@@ -324,7 +353,7 @@ const FeaturedBanner = ({ t, onRegister, onBracket }) => {
                             onClick={() => onBracket(t)}
                             className="sm:hidden py-4 rounded-2xl border border-white/10 bg-white/5 text-white font-black uppercase tracking-widest text-xs flex items-center justify-center gap-2"
                         >
-                            <GitBranch className="w-4 h-4" /> Bracket preview
+                            <GitBranch className="w-4 h-4" /> {t.bracket ? 'Bracket' : 'Bracket preview'}
                         </button>
                     </div>
                 </div>
@@ -333,7 +362,48 @@ const FeaturedBanner = ({ t, onRegister, onBracket }) => {
     );
 };
 
-const BracketModal = ({ t, onClose, onRegister }) => {
+/** The viewer's team in a drawn tournament: their next match, or how far they got. */
+const MyMatch = ({ t, journey }) => {
+    if (!journey) return null;
+    const { state, team, match, opponent, round } = journey;
+    const n = match ? matchNumber(t.bracket, match) : null;
+    const tone = state === 'champion' ? 'border-neon-yellow/40 from-neon-yellow/15' : state === 'out' ? 'border-white/10 from-white/[0.04]' : 'border-neon-blue/40 from-neon-blue/15';
+    let eyebrow, body;
+    if (state === 'champion') {
+        eyebrow = 'Champions';
+        body = <><b className="text-white">{team.name}</b> won {t.name}. Congratulations!</>;
+    } else if (state === 'next') {
+        eyebrow = `Your next match · ${round} · M${n}`;
+        body = <><b className="text-white">{team.name}</b> v <b className="text-white">{opponent.name}</b>{t.kickoff ? <span className="text-slate-400"> · from {formatDay(t.kickoff)}, {formatTime(t.kickoff)}</span> : null}</>;
+    } else if (state === 'waiting') {
+        eyebrow = round ? `Through to the ${round}` : 'Through';
+        const feeder = match ? matchNumber(t.bracket, { round: match.round - 1, slot: match.slot * 2 + (match.home ? 1 : 0) }) : null;
+        body = <><b className="text-white">{team.name}</b> {feeder ? `will play the winner of M${feeder}.` : 'wait for the next round.'}</>;
+    } else {
+        const score = (match.winner === 'home' ? `${match.homeScore}-${match.awayScore}` : `${match.awayScore}-${match.homeScore}`) + (match.homeScore === match.awayScore ? ' on penalties' : '');
+        eyebrow = `Out in the ${round}`;
+        body = <><b className="text-white">{team.name}</b> lost {score} to {opponent.name}. Thanks for playing!</>;
+    }
+    const Icon = state === 'champion' ? Crown : state === 'out' ? Flag : state === 'next' ? Swords : Hourglass;
+    return (
+        <motion.div
+            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.15 }}
+            className={`mb-6 rounded-2xl border bg-gradient-to-r to-transparent p-4 flex items-center gap-4 ${tone}`}
+        >
+            <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${state === 'champion' ? 'bg-neon-yellow/20 text-neon-yellow' : state === 'out' ? 'bg-white/5 text-slate-400' : 'bg-neon-blue/20 text-neon-blue'}`}>
+                <Icon className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+                <p className={`text-[10px] font-black uppercase tracking-[0.2em] ${state === 'champion' ? 'text-neon-yellow' : state === 'out' ? 'text-slate-500' : 'text-neon-blue'}`}>{eyebrow}</p>
+                <p className="mt-0.5 text-sm text-slate-300">{body}</p>
+            </div>
+        </motion.div>
+    );
+};
+
+const bracketEyebrow = (t) => (!t.bracket ? 'Bracket preview' : t.champion ? 'Final bracket' : t.status === 'Live' ? 'Live bracket' : 'The draw');
+
+const BracketModal = ({ t, onClose, onRegister, myIds, journey }) => {
     const closeRef = useRef(null);
     useEffect(() => {
         const prev = document.activeElement;
@@ -365,16 +435,27 @@ const BracketModal = ({ t, onClose, onRegister }) => {
             >
                 <div className="flex items-start justify-between gap-4 mb-6">
                     <div className="min-w-0">
-                        <p className="text-[10px] font-black uppercase tracking-[0.25em] text-neon-green mb-1">Bracket preview</p>
+                        <p className="text-[10px] font-black uppercase tracking-[0.25em] text-neon-green mb-1 flex items-center gap-1.5">
+                            {t.status === 'Live' && <span className="w-1.5 h-1.5 rounded-full bg-neon-pink animate-pulse" />}{bracketEyebrow(t)}
+                        </p>
                         <h2 id="bracket-title" className="text-2xl font-black text-white truncate">{t.name}</h2>
                         <p className="text-xs text-slate-400 mt-1">{t.category} · {t.format} · {formatDay(t.kickoff)}</p>
                     </div>
-                    <button ref={closeRef} type="button" onClick={onClose} aria-label="Close bracket preview" className="p-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white">
+                    <button ref={closeRef} type="button" onClick={onClose} aria-label="Close bracket" className="p-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white">
                         <X className="w-5 h-5" />
                     </button>
                 </div>
-                <div className="mb-6"><SlotsMeter registered={t.registered} total={t.totalSlots} status={t.status} /></div>
-                <BracketPreview total={t.totalSlots} registered={t.registered} prizePool={t.prizePool} />
+                {t.bracket ? (
+                    <>
+                        <MyMatch t={t} journey={journey} />
+                        <LiveBracket bracket={t.bracket} highlight={myIds} prizePool={t.prizePool} />
+                    </>
+                ) : (
+                    <>
+                        <div className="mb-6"><SlotsMeter registered={t.registered} total={t.totalSlots} status={t.status} /></div>
+                        <BracketPreview total={t.totalSlots} registered={t.registered} prizePool={t.prizePool} />
+                    </>
+                )}
                 {isOpen(t) && (
                     <button type="button" onClick={() => onRegister(t.id)} className="mt-6 w-full py-4 rounded-2xl bg-white text-black font-black uppercase tracking-widest text-sm hover:bg-neon-green transition-colors flex items-center justify-center gap-2">
                         Claim a slot <ArrowRight className="w-4 h-4" />
@@ -398,7 +479,7 @@ const CardSkeleton = () => (
     </div>
 );
 
-const VIEWS = ['All', 'Open', 'Ended'];
+const NO_IDS = [];
 // Open first (closing soonest), then full/closed upcoming events, then past events (latest first)
 const rank = (t) => (isOpen(t) ? 0 : t.status === 'Completed' ? 2 : 1);
 const byRelevance = (a, b) => rank(a) - rank(b)
@@ -413,6 +494,8 @@ export default function Tournament() {
     const [view, setView] = useState('All');
     const [query, setQuery] = useState('');
     const [bracketFor, setBracketFor] = useState(null);
+    const [myRegs, setMyRegs] = useState({}); // tournament id -> the viewer's confirmed registration ids
+    const [params, setParams] = useSearchParams();
 
     useEffect(() => {
         apiClient.get('/tournaments')
@@ -420,6 +503,35 @@ export default function Tournament() {
             .catch((err) => console.error('Error fetching tournaments:', err))
             .finally(() => setLoading(false));
     }, []);
+
+    // Logged-in players: find their teams so the bracket can highlight them
+    useEffect(() => {
+        if (!localStorage.getItem('token')) return;
+        apiClient.get('/tournaments/my-registrations', { skipAuthRedirect: true })
+            .then((res) => {
+                const map = {};
+                (res.data.data || []).filter((r) => r.status === 'Confirmed' && r.tournamentId).forEach((r) => {
+                    const id = String(r.tournamentId._id || r.tournamentId);
+                    (map[id] = map[id] || []).push(String(r._id));
+                });
+                setMyRegs(map);
+            })
+            .catch(() => { /* highlighting is optional */ });
+    }, []);
+
+    const journeys = useMemo(() => {
+        const out = {};
+        tournaments.forEach((t) => { if (t.bracket && myRegs[t.id]) out[t.id] = teamJourney(t.bracket, myRegs[t.id]); });
+        return out;
+    }, [tournaments, myRegs]);
+
+    // Links from notifications: /tournaments?bracket=<id> opens that bracket
+    const wanted = params.get('bracket');
+    useEffect(() => {
+        if (!wanted || loading) return;
+        const t = tournaments.find((x) => String(x.id) === wanted);
+        if (t) setBracketFor(t);
+    }, [wanted, loading, tournaments]);
 
     const featured = useMemo(() => {
         const open = tournaments.filter(isOpen);
@@ -438,17 +550,27 @@ export default function Tournament() {
     const counts = useMemo(() => ({
         All: tournaments.length,
         Open: tournaments.filter(isOpen).length,
+        Live: tournaments.filter((t) => t.status === 'Live').length,
         Ended: tournaments.filter((t) => t.status === 'Completed').length
     }), [tournaments]);
+    const views = counts.Live ? ['All', 'Open', 'Live', 'Ended'] : ['All', 'Open', 'Ended'];
 
     const q = query.trim().toLowerCase();
     const visible = tournaments.filter((t) =>
         (category === 'All' || t.category === category)
-        && (view === 'All' || (view === 'Open' ? isOpen(t) : t.status === 'Completed'))
+        && (view === 'All' || (view === 'Open' ? isOpen(t) : view === 'Live' ? t.status === 'Live' : t.status === 'Completed'))
         && (!q || t.name.toLowerCase().includes(q) || (t.location || '').toLowerCase().includes(q)));
 
     const register = (id) => navigate(`/tournaments/${id}/register`);
-    const closeBracket = useCallback(() => setBracketFor(null), []);
+    const closeBracket = useCallback(() => {
+        setBracketFor(null);
+        setParams((p) => {
+            if (!p.has('bracket')) return p;
+            const next = new URLSearchParams(p);
+            next.delete('bracket');
+            return next;
+        }, { replace: true });
+    }, [setParams]);
 
     return (
         <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-neon-green selection:text-black overflow-x-clip flex flex-col">
@@ -509,19 +631,21 @@ export default function Tournament() {
                     <motion.section {...reveal()} className="hidden sm:block mt-6 rounded-[2rem] border border-white/10 bg-slate-900/50 p-6 sm:p-8" aria-labelledby="road-title">
                         <div className="flex items-end justify-between gap-4 mb-6">
                             <div>
-                                <p className="text-[10px] font-black uppercase tracking-[0.25em] text-neon-green mb-1">Bracket preview</p>
+                                <p className="text-[10px] font-black uppercase tracking-[0.25em] text-neon-green mb-1">{bracketEyebrow(featured)}</p>
                                 <h2 id="road-title" className="text-2xl font-black italic uppercase">Road to the final</h2>
                             </div>
                             <p className="text-xs text-slate-500 text-right">{featured.name} · {featured.totalSlots} squads</p>
                         </div>
-                        <BracketPreview total={featured.totalSlots} registered={featured.registered} prizePool={featured.prizePool} />
+                        {featured.bracket
+                            ? <LiveBracket bracket={featured.bracket} highlight={myRegs[featured.id] || NO_IDS} prizePool={featured.prizePool} />
+                            : <BracketPreview total={featured.totalSlots} registered={featured.registered} prizePool={featured.prizePool} />}
                     </motion.section>
                 )}
 
                 {/* Filters */}
                 <div className="mt-14 mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div className="flex items-center gap-1 p-1 rounded-2xl bg-slate-900/70 border border-white/10 w-full sm:w-auto" role="tablist" aria-label="Filter by status">
-                        {VIEWS.map((v) => (
+                        {views.map((v) => (
                             <button
                                 key={v}
                                 type="button"
@@ -569,7 +693,7 @@ export default function Tournament() {
                 ) : visible.length ? (
                     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
                         {visible.map((t, i) => (
-                            <TournamentCard key={t.id} t={t} index={i % 3} onRegister={register} onBracket={setBracketFor} />
+                            <TournamentCard key={t.id} t={t} index={i % 3} onRegister={register} onBracket={setBracketFor} journey={journeys[t.id]} />
                         ))}
                     </div>
                 ) : (
@@ -584,7 +708,7 @@ export default function Tournament() {
             <Footer />
 
             <AnimatePresence>
-                {bracketFor && <BracketModal t={bracketFor} onClose={closeBracket} onRegister={register} />}
+                {bracketFor && <BracketModal t={bracketFor} onClose={closeBracket} onRegister={register} myIds={myRegs[bracketFor.id] || NO_IDS} journey={journeys[bracketFor.id]} />}
             </AnimatePresence>
         </div>
     );

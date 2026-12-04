@@ -44,12 +44,13 @@ export const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 export const formatDay = (d) => (d ? d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Date TBA');
 export const formatTime = (d) => (d ? d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '');
 
-// Open → Filling Fast → Housefull / Closed → Completed
+// Open → Filling Fast → Housefull / Closed → Live (results coming in) → Completed
 export const STATUS_STYLE = {
     Open: { chip: 'bg-slate-950/85 border-neon-green/50 text-neon-green', dot: 'bg-neon-green animate-pulse', bar: 'bg-neon-green' },
     'Filling Fast': { chip: 'bg-slate-950/85 border-neon-yellow/50 text-neon-yellow', dot: 'bg-neon-yellow animate-pulse', bar: 'bg-neon-yellow' },
     Housefull: { chip: 'bg-slate-950/85 border-red-500/50 text-red-400', dot: 'bg-red-500', bar: 'bg-red-500' },
     Closed: { chip: 'bg-slate-950/85 border-white/15 text-slate-300', dot: 'bg-slate-400', bar: 'bg-slate-500' },
+    Live: { chip: 'bg-slate-950/85 border-neon-pink/50 text-neon-pink', dot: 'bg-neon-pink animate-pulse', bar: 'bg-neon-pink' },
     Completed: { chip: 'bg-slate-950/85 border-white/10 text-slate-400', dot: 'bg-slate-500', bar: 'bg-slate-600' }
 };
 
@@ -67,6 +68,7 @@ export const toTournament = (t) => {
 
     let status;
     if (raw === 'Completed') status = 'Completed';
+    else if (raw === 'Ongoing') status = 'Live';
     else if (slotsLeft === 0) status = 'Housefull';
     else if (t.isRegistrationOpen === false) status = 'Closed';
     else if (slotsLeft <= 2 || (total && slotsLeft / total <= 0.35)) status = 'Filling Fast';
@@ -91,6 +93,8 @@ export const toTournament = (t) => {
         totalSlots: total,
         registered,
         slotsLeft,
-        closedReason: t.closedReason || null
+        closedReason: t.closedReason || null,
+        bracket: t.bracket && Array.isArray(t.bracket.matches) && t.bracket.matches.length ? t.bracket : null,
+        champion: t.bracket && t.bracket.champion && t.bracket.champion.name ? t.bracket.champion : null
     };
 };
