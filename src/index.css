@@ -201,3 +201,54 @@
 @keyframes tactic-press-pulse { 0%, 100% { fill-opacity: 0.22; stroke-width: 2.5; } 50% { fill-opacity: 0.55; stroke-width: 4; } }
 .tactic-press-pulse { animation: tactic-press-pulse 0.45s ease-in-out 2; }
 @media (prefers-reduced-motion: reduce) { .tactic-run-flow, .tactic-press-pulse { animation: none; } }
+
+/* Theme switch, "floodlights" (context/ThemeContext.jsx): to light, light floods out of the
+   toggle, edged with a rim of turf green; to dark, the lit page shrinks back into it. */
+@property --switch-reveal {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes lights-on {
+  from { --switch-reveal: 0px; }
+  to   { --switch-reveal: var(--switch-r); }
+}
+@keyframes lights-off {
+  from { --switch-reveal: var(--switch-r); }
+  to   { --switch-reveal: 0px; }
+}
+html[data-theme-switch]::view-transition-old(root),
+html[data-theme-switch]::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+/* the thin gap between the lit page and the dark page glows green */
+html[data-theme-switch]::view-transition-image-pair(root) {
+  background: #39ff14;
+}
+/* the lit page: inside the circle of light */
+html[data-theme-switch='to-light']::view-transition-new(root),
+html[data-theme-switch='to-dark']::view-transition-old(root) {
+  z-index: 2;
+  -webkit-mask-image: radial-gradient(circle at var(--switch-x) var(--switch-y), #000 calc(var(--switch-reveal) - 85px), transparent calc(var(--switch-reveal) - 30px));
+  mask-image: radial-gradient(circle at var(--switch-x) var(--switch-y), #000 calc(var(--switch-reveal) - 85px), transparent calc(var(--switch-reveal) - 30px));
+}
+/* the dark page: outside it */
+html[data-theme-switch='to-light']::view-transition-old(root),
+html[data-theme-switch='to-dark']::view-transition-new(root) {
+  -webkit-mask-image: radial-gradient(circle at var(--switch-x) var(--switch-y), transparent calc(var(--switch-reveal) - 42px), #000 calc(var(--switch-reveal) + 10px));
+  mask-image: radial-gradient(circle at var(--switch-x) var(--switch-y), transparent calc(var(--switch-reveal) - 42px), #000 calc(var(--switch-reveal) + 10px));
+}
+html[data-theme-switch='to-light']::view-transition-old(root),
+html[data-theme-switch='to-light']::view-transition-new(root) {
+  animation: lights-on var(--switch-ms) cubic-bezier(0.55, 0, 0.25, 1) both;
+}
+html[data-theme-switch='to-dark']::view-transition-old(root),
+html[data-theme-switch='to-dark']::view-transition-new(root) {
+  animation: lights-off var(--switch-ms) cubic-bezier(0.6, 0, 0.35, 1) both;
+}
+
+/* The sun / moon turns in as the theme changes */
+@keyframes icon-turn {
+  from { opacity: 0; transform: rotate(-110deg) scale(0.4); }
+  to   { opacity: 1; transform: none; }
+}

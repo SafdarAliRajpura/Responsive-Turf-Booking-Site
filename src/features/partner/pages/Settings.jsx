@@ -3,14 +3,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
     Save, Lock, Store, Camera, Eye, EyeOff, Shield, 
     Bell, Globe, CheckCircle, Loader2, Trash2, 
-    User, Smartphone, CreditCard, Zap, BarChart3, Info, Trophy, Users, Palette
+    User, Smartphone, CreditCard, Zap, BarChart3, Info, Trophy, Users
 } from 'lucide-react';
 import apiClient from '../../../utils/apiClient';
 import userAvatar from '../../../assets/images/common/avatar-1.jpg';
 import Toast from '../../../components/ui/Toast';
 import { useNotifications } from '../../../context/NotificationContext';
 import { compressImage } from '../../../utils/imageCompress';
-import { ThemeChoice } from '../../../components/common/ThemeToggle';
 
 const Section = ({ title, subtitle, icon: Icon, children }) => (
     <motion.div 
@@ -231,8 +230,7 @@ export default function Settings() {
                     <div className="bg-slate-900/50 border border-white/5 rounded-[2.5rem] p-6 space-y-2">
                         {[
                             { icon: User, label: 'Account Profile', id: 'profile' },
-                            { icon: Bell, label: 'Notifications', id: 'notifications' },
-                            { icon: Palette, label: 'Appearance', id: 'appearance' }
+                            { icon: Bell, label: 'Notifications', id: 'notifications' }
                         ].map((item, idx) => (
                             <button 
                                 key={idx}
@@ -379,18 +377,6 @@ export default function Settings() {
                         )}
 
 
-                        {activeTab === 'appearance' && (
-                            <motion.div key="appearance" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-                                <Section
-                                    title="Appearance"
-                                    subtitle="Choose how the site looks on this device."
-                                    icon={Palette}
-                                >
-                                    <ThemeChoice />
-                                    <p className="text-slate-500 text-sm mt-4">Device follows your phone or computer's own light/dark setting.</p>
-                                </Section>
-                            </motion.div>
-                        )}
                     </AnimatePresence>
                 </div>
             </div>
