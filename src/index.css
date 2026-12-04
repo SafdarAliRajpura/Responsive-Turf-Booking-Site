@@ -100,4 +100,20 @@
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-6px); }
   }
+
+  /* Header: dropdowns and search results drop in */
+  @keyframes drop-in {
+    from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  }
+  .animate-drop-in { animation: drop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+
+  /* Reduced motion: the header still works the same, it just snaps instead of animating */
+  @media (prefers-reduced-motion: reduce) {
+    .site-header,
+    .site-header *:not(.animate-spin) {
+      transition-duration: 0ms !important;
+      transition-delay: 0ms !important;
+      animation: none !important;
+    }
+  }
 }
