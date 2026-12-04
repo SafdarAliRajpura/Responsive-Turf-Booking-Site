@@ -1,135 +1,102 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Eye, Database, Share2, Cookie, ShieldCheck, Mail, ArrowRight } from 'lucide-react';
-import Header from '../components/common/Header';
-import Footer from '../components/common/Footer';
+import React from 'react';
+import { Eye, Settings2, Share2, HardDrive, Clock, ShieldCheck, SlidersHorizontal, Mail } from 'lucide-react';
+import DocPage, { DocList } from '../components/docs/DocPage';
+import { CONTACT } from '../constants/contact';
 
-const Section = ({ id, title, icon: Icon, children }) => (
-    <motion.section 
-        id={id}
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        className="mb-16 scroll-mt-32"
-    >
-        <div className="flex items-center gap-4 mb-6 group">
-            <div className="w-10 h-10 rounded-xl bg-neon-blue/10 border border-neon-blue/20 flex items-center justify-center text-neon-blue group-hover:scale-110 transition-all">
-                <Icon size={18} />
-            </div>
-            <h2 className="text-2xl font-black italic uppercase tracking-tighter text-white">{title}</h2>
-            <div className="h-[1px] flex-1 bg-gradient-to-r from-white/10 to-transparent ml-4" />
-        </div>
-        <div className="bg-slate-900/30 backdrop-blur-xl border border-white/5 rounded-[2.5rem] p-8 md:p-10 text-slate-400 leading-relaxed text-sm font-medium space-y-4 hover:border-white/10 transition-all">
-            {children}
-        </div>
-    </motion.section>
-);
+const UPDATED = '4 December 2026';
 
-const NavItem = ({ sectionId, title, active, onClick }) => (
-    <button 
-        onClick={() => onClick(sectionId)}
-        className={`w-full flex items-center justify-between group py-3 px-4 rounded-xl transition-all ${
-            active ? 'bg-white/5 border border-white/10 text-neon-blue' : 'text-slate-500 hover:text-white'
-        }`}
-    >
-        <span className="text-[10px] font-black uppercase tracking-widest">{title}</span>
-        <ArrowRight size={14} className={`transition-transform ${active ? 'translate-x-0 opacity-100' : '-translate-x-2 opacity-0'}`} />
-    </button>
-);
+const sections = [
+    {
+        id: 'collect', title: 'What we collect', short: 'What we collect', icon: Eye,
+        body: (
+            <DocList accent="blue" items={[
+                <><strong>Account details:</strong> your name, email address, phone number, the avatar you choose and your password. The password is stored only in encrypted (hashed) form.</>,
+                <><strong>Activity:</strong> your bookings, tournament registrations and squads, and the posts, comments, scorecards and playbooks you create.</>,
+                <><strong>Payments:</strong> Razorpay processes them. We keep the order and payment IDs, but never your card or bank details.</>,
+                <><strong>Messages:</strong> anything you send us through the contact form.</>,
+            ]} />
+        ),
+    },
+    {
+        id: 'use', title: 'How we use it', short: 'How we use it', icon: Settings2,
+        body: (
+            <DocList accent="blue" items={[
+                'To run your bookings and tournament entries, and to check you in at the venue.',
+                'To send you booking confirmations, cancellations and in-app notifications.',
+                'To show leaderboards, community activity and match records.',
+                'To answer your questions, keep accounts secure and prevent misuse.',
+            ]} />
+        ),
+    },
+    {
+        id: 'share', title: 'Who we share it with', short: 'Sharing', icon: Share2,
+        body: (
+            <>
+                <DocList accent="blue" items={[
+                    <><strong>Venue partners</strong> see your name and booking details for bookings at their venue, so they can check you in.</>,
+                    <><strong>Razorpay</strong> handles your payments.</>,
+                    <><strong>Other players</strong> can see your name, avatar, community posts and leaderboard stats.</>,
+                    <>Our <strong>email provider</strong> sends booking emails on our behalf.</>,
+                ]} />
+                <p><strong>We don't sell your personal data</strong>, and we don't share it with advertisers.</p>
+            </>
+        ),
+    },
+    {
+        id: 'storage', title: 'Cookies and local storage', short: 'Storage', icon: HardDrive,
+        body: (
+            <>
+                <p>We don't use advertising or tracking cookies. To keep you signed in, we save a login token and your basic profile in your browser's local storage. Logging out removes them.</p>
+                <p>Some content loads from other services: map tiles from OpenStreetMap, and avatars from DiceBear. Like any website, those services can see your IP address when your browser loads them.</p>
+            </>
+        ),
+    },
+    {
+        id: 'retention', title: 'How long we keep it', short: 'Retention', icon: Clock,
+        body: (
+            <p>We keep your data while your account is active. If you ask us to delete your account, we delete your personal data. The exception is booking and payment records that we must keep for accounting or legal reasons.</p>
+        ),
+    },
+    {
+        id: 'security', title: 'Keeping it safe', short: 'Security', icon: ShieldCheck,
+        body: (
+            <p>Passwords are hashed, never stored in plain text, and payments go through Razorpay rather than our own servers. No system is perfectly secure, so please use a strong password that you don't use anywhere else. If you notice anything suspicious, email <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>.</p>
+        ),
+    },
+    {
+        id: 'choices', title: 'Your choices', short: 'Your choices', icon: SlidersHorizontal,
+        body: (
+            <DocList accent="blue" items={[
+                'Ask for a copy of the personal data we hold about you.',
+                'Ask us to correct anything that is wrong.',
+                'Ask us to delete your account and personal data.',
+                <>To do any of these, email <a href={`mailto:${CONTACT.privacyEmail}`}>{CONTACT.privacyEmail}</a> from the email address on your account.</>,
+            ]} />
+        ),
+    },
+    {
+        id: 'contact', title: 'Contact us', short: 'Contact', icon: Mail,
+        body: (
+            <p>Questions about your privacy? Email <a href={`mailto:${CONTACT.privacyEmail}`}>{CONTACT.privacyEmail}</a> or write to us at {CONTACT.addressLines.join(', ')}.</p>
+        ),
+    },
+];
 
 export default function PrivacyPolicy() {
-    const [activeSection, setActiveSection] = useState('collect');
-
-    const scrollToSection = (id) => {
-        const element = document.getElementById(id);
-        if (element) {
-            element.scrollIntoView({ behavior: 'smooth' });
-            setActiveSection(id);
-        }
-    };
-
-    const sections = [
-        { id: 'collect', title: 'Data Scouting', icon: Eye },
-        { id: 'usage', title: 'Operational Usage', icon: Database },
-        { id: 'sharing', title: 'Strategic Sharing', icon: Share2 },
-        { id: 'cookies', title: 'Cookie Intel', icon: Cookie },
-        { id: 'security', title: 'Vault Security', icon: ShieldCheck },
-        { id: 'contact', title: 'Command Contact', icon: Mail },
-    ];
-
     return (
-        <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-neon-blue selection:text-black">
-            <Header />
-
-            {/* Ambient Background */}
-            <div className="fixed inset-0 pointer-events-none overflow-hidden">
-                <div className="absolute top-[-10%] left-[-10%] w-[600px] h-[600px] bg-neon-blue/5 rounded-full blur-[120px] opacity-30" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-neon-purple/5 rounded-full blur-[100px] opacity-20" />
-            </div>
-
-            <main className="relative z-10 pt-32 pb-32 px-6">
-                <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-16">
-                    
-                    {/* Sidebar Navigation */}
-                    <aside className="lg:w-72 shrink-0">
-                        <div className="sticky top-32 space-y-8">
-                            <div>
-                                <h1 className="text-4xl font-black italic uppercase tracking-tighter mb-2 leading-none text-neon-blue">Privacy <br/><span className="text-white">Protocol</span></h1>
-                                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-4">Last Sync: {new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</p>
-                            </div>
-                            
-                            <div className="space-y-2">
-                                <p className="text-[9px] font-black text-slate-600 uppercase tracking-[0.3em] ml-4 mb-4">Encryption Sections</p>
-                                {sections.map(s => (
-                                    <NavItem 
-                                        key={s.id}
-                                        sectionId={s.id}
-                                        title={s.title}
-                                        active={activeSection === s.id}
-                                        onClick={scrollToSection}
-                                    />
-                                ))}
-                            </div>
-                        </div>
-                    </aside>
-
-                    {/* Content Ledger */}
-                    <div className="flex-1 max-w-3xl">
-                        <Section id="collect" title="1. Data Scouting" icon={Eye}>
-                            <p>We collect essential athlete intelligence provided directly during HQ registration. This includes first/last name, tactical contact (email/phone), and payment clearance details for arena bookings.</p>
-                            <p>We also monitor device-level telemetry to optimize your terminal's performance during high-intensity sessions.</p>
-                        </Section>
-
-                        <Section id="usage" title="2. Operational Usage" icon={Database}>
-                            <p>Your intelligence data is utilized to:</p>
-                            <ul className="list-none space-y-3 pl-4">
-                                <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-neon-blue" /> Process booking authorizations and clearances.</li>
-                                <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-neon-blue" /> Synchronize squad notifications and tournament alerts.</li>
-                                <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-neon-blue" /> Transmission of platform security patches and updates.</li>
-                            </ul>
-                        </Section>
-
-                        <Section id="sharing" title="3. Strategic Sharing" icon={Share2}>
-                            <p>Athlete credentials (name/contact) are only shared with the specific Arena Partner where a slot has been initialized. We do not transmit your data to external mercenary networks or unverified advertisers.</p>
-                        </Section>
-
-                        <Section id="cookies" title="4. Cookie Intel" icon={Cookie}>
-                            <p>We use session-layer cookies to maintain your login persistence and cache tactical field data for faster rendering. You can block these cookies through your terminal settings, but it may impact real-time responsiveness.</p>
-                        </Section>
-
-                        <Section id="security" title="5. Vault Security" icon={ShieldCheck}>
-                            <p>All athlete intelligence is stored behind multi-layered encryption protocols. Our data vaults are monitored 24/7 to prevent unauthorized scouting or credential theft.</p>
-                        </Section>
-
-                        <Section id="contact" title="6. Command Contact" icon={Mail}>
-                            <p>For inquiries regarding your data footprint or to request identity deletion, contact our Privacy Command at <span className="text-neon-blue">privacy@turfx.com</span>.</p>
-                        </Section>
-                    </div>
-
-                </div>
-            </main>
-
-            <Footer />
-        </div>
+        <DocPage
+            accent="blue"
+            titleTop="Privacy"
+            titleBottom="Policy"
+            updated={UPDATED}
+            summary={
+                <ul className="space-y-2 list-disc pl-5 marker:text-neon-blue">
+                    <li>We collect only what we need to run bookings, tournaments and the community.</li>
+                    <li>Razorpay handles payments. We never see your card details.</li>
+                    <li>We don't sell your data. You can ask us to delete it at any time.</li>
+                </ul>
+            }
+            sections={sections}
+        />
     );
 }

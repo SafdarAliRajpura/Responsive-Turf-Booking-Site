@@ -1,0 +1,88 @@
+/* Lives in the lazy map chunk, so none of this reaches pages without the map */
+
+/* Same dark treatment as the Venues map */
+.hq-dark-tiles {
+    filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.35);
+}
+
+.hq-pin {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+}
+
+.hq-dot {
+    position: absolute;
+    left: -9px;
+    top: -9px;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background: #39ff14;
+    border: 3px solid #020617;
+    box-shadow: 0 0 0 2px #39ff14, 0 0 22px rgba(57, 255, 20, 0.9);
+}
+
+.hq-ring {
+    position: absolute;
+    left: -9px;
+    top: -9px;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    border: 2px solid rgba(57, 255, 20, 0.7);
+    animation: hq-pulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.hq-ring-2 {
+    animation-delay: 1.2s;
+}
+
+.hq-label {
+    position: absolute;
+    left: 50%;
+    top: -42px;
+    transform: translateX(-50%);
+    padding: 5px 10px;
+    border-radius: 9999px;
+    background: #020617;
+    border: 1px solid rgba(57, 255, 20, 0.5);
+    color: #fff;
+    font: 900 11px/1 system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+@keyframes hq-pulse {
+    from { transform: scale(1); opacity: 1; }
+    to { transform: scale(4.5); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hq-ring { animation: none; opacity: 0; }
+}
+
+/* Dark zoom buttons and attribution to match the site */
+.hq-map .leaflet-control-zoom a {
+    background: #0f172a;
+    color: #e2e8f0;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.hq-map .leaflet-control-zoom a:hover {
+    background: #1e293b;
+    color: #39ff14;
+}
+
+.hq-map .leaflet-control-attribution {
+    background: rgba(2, 6, 23, 0.7);
+    color: #64748b;
+}
+
+.hq-map .leaflet-control-attribution a {
+    color: #94a3b8;
+}
