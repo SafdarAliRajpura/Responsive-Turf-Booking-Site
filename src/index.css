@@ -203,7 +203,21 @@
 @media (prefers-reduced-motion: reduce) { .tactic-run-flow, .tactic-press-pulse { animation: none; } }
 
 /* Theme switch, "floodlights" (context/ThemeContext.jsx): to light, light floods out of the
-   toggle, edged with a rim of turf green; to dark, the lit page shrinks back into it. */
+   toggle, edged with a soft rim of turf green; to dark, the lit page shrinks back into it. */
+
+/* The page canvas follows the theme, so nothing flashes white while the browser
+   takes its before/after pictures of the page */
+html {
+  background-color: rgb(var(--c-slate-950));
+}
+/* While switching, colours change in one step: hundreds of buttons and cards fading their
+   colours on their own would keep repainting the page under the sweep and make it stutter */
+html[data-theme-switch] *,
+html[data-theme-switch] *::before,
+html[data-theme-switch] *::after {
+  transition: none !important;
+}
+
 @property --switch-reveal {
   syntax: '<length>';
   inherits: false;
@@ -221,30 +235,30 @@ html[data-theme-switch]::view-transition-old(root),
 html[data-theme-switch]::view-transition-new(root) {
   mix-blend-mode: normal;
 }
-/* the thin gap between the lit page and the dark page glows green */
+/* the narrow gap between the lit page and the dark page glows green */
 html[data-theme-switch]::view-transition-image-pair(root) {
-  background: #39ff14;
+  background: rgb(74 222 128 / 0.55);
 }
 /* the lit page: inside the circle of light */
 html[data-theme-switch='to-light']::view-transition-new(root),
 html[data-theme-switch='to-dark']::view-transition-old(root) {
   z-index: 2;
-  -webkit-mask-image: radial-gradient(circle at var(--switch-x) var(--switch-y), #000 calc(var(--switch-reveal) - 85px), transparent calc(var(--switch-reveal) - 30px));
-  mask-image: radial-gradient(circle at var(--switch-x) var(--switch-y), #000 calc(var(--switch-reveal) - 85px), transparent calc(var(--switch-reveal) - 30px));
+  -webkit-mask-image: radial-gradient(circle at var(--switch-x) var(--switch-y), #000 calc(var(--switch-reveal) - 60px), transparent calc(var(--switch-reveal) - 22px));
+  mask-image: radial-gradient(circle at var(--switch-x) var(--switch-y), #000 calc(var(--switch-reveal) - 60px), transparent calc(var(--switch-reveal) - 22px));
 }
 /* the dark page: outside it */
 html[data-theme-switch='to-light']::view-transition-old(root),
 html[data-theme-switch='to-dark']::view-transition-new(root) {
-  -webkit-mask-image: radial-gradient(circle at var(--switch-x) var(--switch-y), transparent calc(var(--switch-reveal) - 42px), #000 calc(var(--switch-reveal) + 10px));
-  mask-image: radial-gradient(circle at var(--switch-x) var(--switch-y), transparent calc(var(--switch-reveal) - 42px), #000 calc(var(--switch-reveal) + 10px));
+  -webkit-mask-image: radial-gradient(circle at var(--switch-x) var(--switch-y), transparent calc(var(--switch-reveal) - 34px), #000 calc(var(--switch-reveal) + 4px));
+  mask-image: radial-gradient(circle at var(--switch-x) var(--switch-y), transparent calc(var(--switch-reveal) - 34px), #000 calc(var(--switch-reveal) + 4px));
 }
 html[data-theme-switch='to-light']::view-transition-old(root),
 html[data-theme-switch='to-light']::view-transition-new(root) {
-  animation: lights-on var(--switch-ms) cubic-bezier(0.55, 0, 0.25, 1) both;
+  animation: lights-on var(--switch-ms) cubic-bezier(0.45, 0, 0.2, 1) both;
 }
 html[data-theme-switch='to-dark']::view-transition-old(root),
 html[data-theme-switch='to-dark']::view-transition-new(root) {
-  animation: lights-off var(--switch-ms) cubic-bezier(0.6, 0, 0.35, 1) both;
+  animation: lights-off var(--switch-ms) cubic-bezier(0.5, 0, 0.3, 1) both;
 }
 
 /* The sun / moon turns in as the theme changes */

@@ -9,7 +9,7 @@ const THEMES = ['dark', 'light'];
 const DEFAULT_THEME = 'dark';
 const META_COLORS = { dark: '#020617', light: '#f1f5f9' };
 // How long the floodlight takes to sweep the page (ms)
-const SWITCH_MS = { light: 950, dark: 800 };
+const SWITCH_MS = { light: 1300, dark: 1100 };
 
 const readTheme = () => {
     try {
@@ -60,12 +60,17 @@ export function ThemeProvider({ children }) {
         if (!THEMES.includes(next)) return;
         const commit = () => { saveTheme(next); flushSync(() => setTheme(next)); };
         const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const root = document.documentElement;
         if (!document.startViewTransition || reduced) {
+            // instant switch: still change every colour in one step
+            root.dataset.themeSwitch = 'instant';
             commit();
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                if (root.dataset.themeSwitch === 'instant') delete root.dataset.themeSwitch;
+            }));
             return;
         }
 
-        const root = document.documentElement;
         const x = origin?.x ?? window.innerWidth - 40;
         const y = origin?.y ?? 32;
         root.style.setProperty('--switch-x', `${x}px`);
