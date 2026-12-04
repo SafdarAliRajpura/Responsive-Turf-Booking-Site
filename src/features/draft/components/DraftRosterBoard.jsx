@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Crown, Sparkles, Scale, ShieldCheck } from 'lucide-react';
 
 export default function DraftRosterBoard({
@@ -11,6 +12,14 @@ export default function DraftRosterBoard({
     activeCaptain = 'A',
     isDrafting = false
 }) {
+    const reduce = useReducedMotion();
+    // New picks slide in from their own side, with a short glow in the team colour
+    const rowMotion = (side) => reduce ? {} : {
+        initial: { opacity: 0, x: side === 'A' ? -24 : 24, scale: 0.96 },
+        animate: { opacity: 1, x: 0, scale: 1 },
+        transition: { type: 'spring', stiffness: 320, damping: 26, delay: isDrafting ? 0.55 : 0 },
+    };
+
     // Calculate average OVR
     const getAvgOvr = (team) => {
         if (!team || team.length === 0) return 80;
@@ -98,9 +107,10 @@ export default function DraftRosterBoard({
                         <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1 custom-scrollbar">
                             {teamA.length > 0 ? (
                                 teamA.map((p, idx) => (
-                                    <div
-                                        key={idx}
-                                        className="p-2.5 rounded-xl bg-slate-950/80 border border-white/5 flex items-center justify-between"
+                                    <motion.div
+                                        key={p.id || `${p.name}-${idx}`}
+                                        {...rowMotion('A')}
+                                        className={`p-2.5 rounded-xl bg-slate-950/80 border flex items-center justify-between ${isDrafting && idx === teamA.length - 1 ? 'border-neon-green/40 draft-row-new-a' : 'border-white/5'}`}
                                     >
                                         <div className="flex items-center gap-2 min-w-0">
                                             <span className="text-[10px] font-black text-slate-500 w-4">
@@ -126,7 +136,7 @@ export default function DraftRosterBoard({
                                                 {p.ovr || 80}
                                             </span>
                                         </div>
-                                    </div>
+                                    </motion.div>
                                 ))
                             ) : (
                                 <div className="py-12 text-center rounded-2xl bg-slate-950/40 border border-white/5 border-dashed">
@@ -180,9 +190,10 @@ export default function DraftRosterBoard({
                         <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1 custom-scrollbar">
                             {teamB.length > 0 ? (
                                 teamB.map((p, idx) => (
-                                    <div
-                                        key={idx}
-                                        className="p-2.5 rounded-xl bg-slate-950/80 border border-white/5 flex items-center justify-between"
+                                    <motion.div
+                                        key={p.id || `${p.name}-${idx}`}
+                                        {...rowMotion('B')}
+                                        className={`p-2.5 rounded-xl bg-slate-950/80 border flex items-center justify-between ${isDrafting && idx === teamB.length - 1 ? 'border-neon-blue/40 draft-row-new-b' : 'border-white/5'}`}
                                     >
                                         <div className="flex items-center gap-2 min-w-0">
                                             <span className="text-[10px] font-black text-slate-500 w-4">
@@ -208,7 +219,7 @@ export default function DraftRosterBoard({
                                                 {p.ovr || 80}
                                             </span>
                                         </div>
-                                    </div>
+                                    </motion.div>
                                 ))
                             ) : (
                                 <div className="py-12 text-center rounded-2xl bg-slate-950/40 border border-white/5 border-dashed">

@@ -14,6 +14,7 @@ import apiClient from '../../utils/apiClient';
 import ScorecardCard from './components/ScorecardCard';
 import ScorecardEntryModal from './components/ScorecardEntryModal';
 import MatchPosterModal from './components/MatchPosterModal';
+import MvpSpotlight from './components/MvpSpotlight';
 import { ScorecardFactory } from './patterns/ScorecardStrategies';
 
 export default function ScoreHub() {
@@ -184,7 +185,7 @@ export default function ScoreHub() {
                         <div className="flex items-center gap-2 mb-2">
                             <span className="w-2 h-2 rounded-full bg-neon-green animate-pulse" />
                             <span className="text-neon-green font-black uppercase tracking-[0.3em] text-[10px]">
-                                Cricfy-Style Multi-Sport Match Ledger
+                                Multi-Sport Match Ledger
                             </span>
                         </div>
                         <h1 className="text-4xl md:text-5xl font-black italic uppercase tracking-tighter">
@@ -208,6 +209,17 @@ export default function ScoreHub() {
                         </button>
                     </div>
                 </div>
+
+                {/* Latest Player of the Match + 3D trophy */}
+                <MvpSpotlight
+                    scorecards={scorecards}
+                    loading={loading}
+                    onLog={() => {
+                        setEditingScorecard(null);
+                        setBookingPrefill(null);
+                        setIsEntryModalOpen(true);
+                    }}
+                />
 
                 {/* Athlete Career Stats Bar */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
