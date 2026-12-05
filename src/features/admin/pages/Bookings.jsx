@@ -7,6 +7,15 @@ import {
 } from 'lucide-react';
 import apiClient from '../../../utils/apiClient';
 
+// The platform takes a commission only on online (Razorpay) bookings; the amount is
+// stored on the booking when the payment is verified. Venue bookings go fully to the partner.
+const moneySplit = (b) => {
+    const price = parseFloat(String(b?.price ?? '').replace(/[^0-9.]/g, '')) || 0;
+    const platform = b?.orderId ? Number(b.adminCommission) || 0 : 0;
+    const partner = Number(b?.partnerShare) > 0 ? Number(b.partnerShare) : price - platform;
+    return { platform: Math.round(platform), partner: Math.round(partner) };
+};
+
 export default function Bookings() {
     const [bookings, setBookings] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -151,8 +160,8 @@ export default function Bookings() {
                             <th className="px-8 py-5">Player</th>
                             <th className="px-8 py-5">Venue & Time</th>
                             <th className="px-8 py-5">Total Amount</th>
-                            <th className="px-8 py-5">Admin (20%)</th>
-                            <th className="px-8 py-5">Partner (80%)</th>
+                            <th className="px-8 py-5">Platform Fee</th>
+                            <th className="px-8 py-5">Partner Share</th>
                             <th className="px-8 py-5">Status</th>
                             <th className="px-8 py-5 text-right">Details</th>
                         </tr>
@@ -201,13 +210,13 @@ export default function Bookings() {
                                 <td className="px-8 py-6 font-black text-neon-green">
                                     <div className="flex items-center gap-1">
                                         <IndianRupee className="w-3 h-3" />
-                                        <span>{Math.round(b.adminCommission || (Number(b.price) * 0.2))}</span>
+                                        <span>{moneySplit(b).platform}</span>
                                     </div>
                                 </td>
                                 <td className="px-8 py-6 font-black text-white">
                                     <div className="flex items-center gap-1">
                                         <IndianRupee className="w-3 h-3 text-slate-500" />
-                                        <span>{Math.round(b.partnerShare || (Number(b.price) * 0.8))}</span>
+                                        <span>{moneySplit(b).partner}</span>
                                     </div>
                                 </td>
                                 <td className="px-8 py-6">
@@ -292,12 +301,12 @@ export default function Bookings() {
 
                                     <div className="bg-slate-950/50 border border-white/5 rounded-3xl p-6 space-y-4">
                                         <div className="flex items-center justify-between">
-                                             <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none">Platform Fee (20%)</p>
-                                             <p className="text-sm font-black text-neon-green">₹{Math.round(selectedBooking.adminCommission || (Number(selectedBooking.price) * 0.2))}</p>
+                                             <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none">Platform Fee</p>
+                                             <p className="text-sm font-black text-neon-green">₹{moneySplit(selectedBooking).platform}</p>
                                         </div>
                                         <div className="flex items-center justify-between">
-                                             <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none">Partner Payout (80%)</p>
-                                             <p className="text-sm font-black text-white">₹{Math.round(selectedBooking.partnerShare || (Number(selectedBooking.price) * 0.8))}</p>
+                                             <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none">Partner Payout</p>
+                                             <p className="text-sm font-black text-white">₹{moneySplit(selectedBooking).partner}</p>
                                         </div>
                                         <div className="h-px bg-white/5" />
                                         <div className="flex items-start gap-4 pt-2">

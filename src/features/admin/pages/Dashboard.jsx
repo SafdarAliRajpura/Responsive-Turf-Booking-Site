@@ -58,6 +58,8 @@ export default function Dashboard() {
     const navigate = useNavigate();
     const [stats, setStats] = useState({ 
         revenue: 0, 
+        platformEarnings: 0,
+        commissionRate: null,
         users: 0, 
         totalUsers: 0,
         bookings: 0, 
@@ -85,6 +87,8 @@ export default function Dashboard() {
                     const metrics = data.data;
                     setStats({
                         revenue: metrics.totalRevenue,
+                        platformEarnings: metrics.platformEarnings || 0,
+                        commissionRate: metrics.commissionRate ?? null,
                         users: metrics.activePlayers,
                         totalUsers: metrics.totalUsers,
                         bookings: metrics.totalBookings,
@@ -169,8 +173,8 @@ export default function Dashboard() {
                     isLoading={isLoading}
                 />
                 <StatCard
-                    title="Admin Earnings (20%)"
-                    value={isLoading ? "..." : formatCurrency(stats.revenue * 0.2)}
+                    title={stats.commissionRate != null ? `Admin Earnings (${stats.commissionRate}%)` : "Admin Earnings"}
+                    value={isLoading ? "..." : formatCurrency(stats.platformEarnings)}
                     trend={stats.trends.revenue >= 0 ? 'up' : 'down'}
                     trendValue={formatTrend(stats.trends.revenue)}
                     icon={TrendingUp}
